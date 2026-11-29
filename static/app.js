@@ -187,6 +187,11 @@ talkBtn.addEventListener("click", () => {
   if (live.needsTap) live.resumeAudio(); // "Tap to resume": 아이폰은 소리 장치를 깨우는 데 사용자 동작이 필요하다
   else live.toggleMuted();
 });
+$("stop-response").addEventListener("click", () => {
+  live?.stopSpeaking();
+  stopSpeaking(); // Live 이전 방식과 Test audio / Replay 음성도 중단한다.
+  $("audio-status").textContent = "Narration stopped.";
+});
 document.addEventListener("visibilitychange", () => {
   const visible = document.visibilityState === "visible";
   if (visible && sessionId) wakeLock.request(); // 숨겨지면 브라우저가 자동으로 풀므로 다시 요청한다

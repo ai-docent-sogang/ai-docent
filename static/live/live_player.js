@@ -59,6 +59,7 @@ export function createPlayer() {
     /** 재생을 즉시 멈춘다(관람객이 말을 끊을 때). */
     stop() {
       for (const source of sources) {
+        source.onended = null; // stop 뒤 늦게 오는 ended가 새 큐의 카운트를 깎지 않게 한다.
         try { source.stop(); } catch { /* 이미 끝난 조각 */ }
       }
       sources.clear();

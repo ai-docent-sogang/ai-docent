@@ -15,3 +15,5 @@
 
 /* FE2: microphone toggle, shared by Live and tap-to-send fallback. */
 .talk-button{touch-action:manipulation}.talk-button.muted{background:var(--forest)}.talk-button:focus-visible{outline:3px solid #a45b45;outline-offset:3px}.talk-button:disabled{opacity:.55;cursor:wait}.mic-glyph{border:0;border-radius:0;width:24px;height:24px;display:block}.mic-slash{display:none}.talk-button.muted .mic-slash{display:block}
+
+.stop-response{width:100%;min-height:44px;flex-shrink:0;border:1px solid var(--green);border-radius:12px;background:var(--surface);color:var(--forest);font:inherit;font-size:13px;font-weight:700;touch-action:manipulation}.stop-response:focus-visible{outline:3px solid var(--gold);outline-offset:3px}

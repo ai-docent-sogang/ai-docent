@@ -285,6 +285,8 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
   let ready = false; // 지금 소켓이 ready 상태인가
   let closed = false; // close() 또는 대체로 끝났는가
   let muted = false;
+  let responseActive = false;
+  let discardResponse = false; // 멈춘 해설의 뒤늦은 음성 조각도 턴이 끝날 때까지 버린다.
   let silenceLeft = 0; // 음소거 뒤 무음으로 바꿔 보낼 조각 수
   let hidden = false;
   let needsTap = false;
@@ -441,6 +443,8 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
         if (closed || socket !== s) return;
         if (typeof event.data !== "string") {
           if (!ready) return;
+          responseActive = true;
+          if (discardResponse) return;
           if (state === "listening") emit("speaking");
           player.push(event.data);
           return;
@@ -449,6 +453,7 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
         try { data = JSON.parse(event.data); } catch { return; }
         switch (data.type) {
           case "ready":
+            responseActive = discardResponse = false;
             ready = true;
             linkDown = false;
             serverReconnecting = false;
@@ -464,14 +469,17 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
             transcript?.heard(data.text);
             break;
           case "said":
-            transcript?.said(data.text);
+            responseActive = true;
+            if (!discardResponse) transcript?.said(data.text);
             break;
           case "interrupted":
+            responseActive = discardResponse = false;
             player.stop(); // 관람객이 말을 끊었다. 남은 답변 소리를 바로 버린다.
             transcript?.end();
             if (!serverReconnecting) emit(idleState());
             break;
           case "turn_complete":
+            responseActive = discardResponse = false;
             transcript?.end();
             if (!serverReconnecting) emit(idleState());
             handlers.onTurnComplete?.();
@@ -489,6 +497,7 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
             emit("reconnecting");
             break;
           case "reconnected":
+            responseActive = discardResponse = false;
             serverReconnecting = false;
             transcript?.end();
             emit(idleState());
@@ -551,6 +560,14 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
       player.stop(); // 새 질문이 앞 답변을 끊는다(말로 끊을 때와 같게).
       transcript?.typed(value);
       return true;
+    },
+
+    /** 현재 해설만 멈춘다. 마이크·카메라·연결은 유지하고 다음 턴은 정상 재생한다. */
+    stopSpeaking() {
+      discardResponse = responseActive;
+      player.stop();
+      transcript?.end();
+      if (ready && !closed && !linkDown && !serverReconnecting) emit(idleState());
     },
 
     /** 음소거: 무음 600ms를 보낸 뒤 마이크 PCM을 보내지 않는다. 사진과 답변 재생은 계속한다. */

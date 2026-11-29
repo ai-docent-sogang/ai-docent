@@ -8,6 +8,7 @@ import assert from "node:assert";
 
 // AudioContext 흉내. 예약된 시작 시각과 길이를 기록해 두고 검사한다.
 const started = [];
+const sources = [];
 let now = 0;
 
 class FakeSource {
@@ -28,7 +29,7 @@ class FakeContext {
     const data = new Float32Array(length);
     return { length, sampleRate: rate, duration: length / rate, getChannelData: () => data };
   }
-  createBufferSource() { return new FakeSource(); }
+  createBufferSource() { const source = new FakeSource(); sources.push(source); return source; }
 }
 
 globalThis.window = { AudioContext: FakeContext };
@@ -94,3 +95,17 @@ assert.equal(started.length, count, "빈 조각은 예약하지 않는다");
 }
 
 console.log("live_player.js 검사 통과 (조각 이어 붙이기, 늦은 도착, stop 후 재사용, 빈 조각, 값 변환)");
+
+{
+  const p = createPlayer();
+  await p.start();
+  p.push(chunk());
+  const old = sources.at(-1);
+  p.stop();
+  p.push(chunk());
+  old.onended?.();
+  assert.equal(p.queued, 1, 'late ended after stop must not corrupt the new queue');
+  sources.at(-1).onended();
+  assert.equal(p.queued, 0);
+}
+console.log('PASS: playback queue remains accurate after stop');

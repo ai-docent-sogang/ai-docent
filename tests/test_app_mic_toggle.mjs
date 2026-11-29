@@ -28,7 +28,7 @@ function harness(liveAvailable = false) {
     start(){this.state='recording';}
     stop(){this.state='inactive';this.ondataavailable?.({data:new Blob(['audio'])});this.done=this.onstop?.();}
   }
-  const conversation={muted:false,prime(){},close(){},
+  const conversation={muted:false,stops:0,stopSpeaking(){this.stops++;},prime(){},close(){},
     async open(){if(!liveAvailable)throw new Error('offline');handlers.onStatus({state:'listening',status:'Listening',label:'Listening'});},
     toggleMuted(){this.muted=!this.muted;handlers.onStatus({state:this.muted?'muted':'listening',status:'changed',label:'changed'});},
   };
@@ -74,3 +74,10 @@ assert.equal(l.element('talk').disabled,true);assert.equal(l.element('talk').att
 l.handlers().onStatus({state:'muted',status:'Muted',label:'Muted'});
 assert.equal(l.element('talk').disabled,false);assert.equal(l.element('talk').attrs['aria-pressed'],'true');
 console.log('PASS: fallback tap/mute/send, rapid taps, end discard, Live mute and reconnect UI');
+
+await l.element('stop-response').fire('click');
+assert.equal(l.conversation.stops,1,'stop button calls Live playback stop');
+assert.equal(l.conversation.muted,false,'stop button leaves microphone unchanged');
+assert.equal(l.element('audio-status').textContent,'Narration stopped.');
+await h.element('stop-response').fire('click');
+console.log('PASS: stop button wiring in Live and fallback');
