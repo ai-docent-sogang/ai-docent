@@ -685,3 +685,43 @@ const flush = () => new Promise((r) => setImmediate(r));
 }
 
 console.log("live_conversation.js 검사 통과");
+
+// 멈춤 버튼: 현재 턴의 늦은 음성은 버리고 다음 질문·마이크·사진은 유지한다.
+{
+  const t = setup();
+  const ws = await openReady(t);
+  const audio = new Int16Array(2400).buffer;
+  ws.serverSend(audio);
+  assert.equal(t.player.pushed.length, 1);
+  t.conv.stopSpeaking();
+  t.conv.stopSpeaking();
+  assert.equal(t.player.pushed.length, 0);
+  ws.serverSend(audio);
+  ws.serverSend({ type: 'said', text: 'discarded continuation' });
+  assert.equal(t.player.pushed.length, 0, 'late chunks must stay silent');
+  assert.ok(!t.bubbles().some(([, text]) => text.includes('discarded continuation')));
+  assert.equal(t.conv.ready, true);
+  assert.equal(t.conv.muted, false);
+  t.mic.speak();
+  assert.equal(ws.binary().length, 1, 'microphone stays active');
+  t.timers.tick(FRAME_INTERVAL_MS);
+  assert.ok(ws.json().some(m => m.type === 'frame'), 'camera stays active');
+  ws.serverSend({ type: 'turn_complete' });
+  assert.equal(t.conv.sendText('Next question'), true);
+  ws.serverSend(audio);
+  assert.equal(t.player.pushed.length, 1, 'next response plays normally');
+  ws.serverSend({ type: 'turn_complete' });
+  t.conv.stopSpeaking(); // 큐만 남았거나 대기 중일 때 눌러도 다음 턴을 막지 않는다.
+  ws.serverSend(audio);
+  assert.equal(t.player.pushed.length, 1);
+  t.conv.setMuted(true);
+  t.conv.stopSpeaking();
+  ws.serverSend(audio);
+  assert.equal(t.player.pushed.length, 0, 'muted microphone still allows stopping output');
+  assert.equal(t.conv.muted, true);
+  ws.serverSend({ type: 'interrupted' });
+  ws.serverSend(audio);
+  assert.equal(t.player.pushed.length, 1, 'interruption begins a fresh response');
+  t.conv.close();
+}
+console.log('PASS: stop narration, late chunks, next turn, mute and camera continuity');

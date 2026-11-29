@@ -92,6 +92,7 @@
           <button id="talk" class="talk-button muted" type="button" disabled aria-label="Mute microphone" aria-pressed="true"><svg class="mic-glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/><path class="mic-slash" d="M3 3l18 18"/></svg><span class="talk-label">Microphone off · tap to unmute</span></button>
           <p class="talk-hint">TAP TO CONTROL YOUR MICROPHONE</p>
         </div>
+        <button id="stop-response" class="stop-response" type="button" aria-label="Stop narration">■ Stop narration</button>
         <form id="text-form" class="text-form"><label class="sr-only" for="text-input">Type a question</label><input id="text-input" placeholder="Or type your question…" autocomplete="off"><button type="submit" aria-label="Send question">➤</button></form>
         <div class="utility-row"><button id="test-voice" type="button">Test audio</button><button id="replay" type="button" disabled>↻ Replay response</button><button id="finish" type="button">End visit</button></div>
         <div id="audio-status" role="status" aria-live="polite" class="audio-status"></div><div id="meta" class="debug-meta" hidden></div>
