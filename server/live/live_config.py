@@ -193,8 +193,6 @@ def handsfree_instruction(profile, artworks):
         "HOW THIS CONVERSATION WORKS:\n"
         "- You receive the visitor's camera images every few seconds and hear them continuously. "
         "There is no button: speak naturally, and stop if the visitor starts talking.\n"
-        "- If the visitor interrupts you with \"stop\", \"wait\", or \"enough\", it is not a question: "
-        "say only a very short \"Okay.\" and wait quietly for their next question.\n"
         "- At the start, greet once briefly and ask where the visitor is from and what kind of art "
         "they enjoy. Do not describe a painting before you have looked at the camera.\n"
         "- Before you talk about a painting, look at the latest camera image and call "
