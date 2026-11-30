@@ -1,0 +1,56 @@
+{
+  "C_KHD_BRUEGEL": {
+    "status": "commons_candidate",
+    "credit": "Pieter Bruegel the Elder, Peasant Wedding. Kunsthistorisches Museum Vienna; reproduction: Inside Bruegel / Wikimedia Commons.",
+    "note": "Same work; Commons file page states public domain/PD-Art. KHM image licensing is separate. Review the chosen reproduction before app inclusion.",
+    "next_action": "Compare reproduction quality and confirm reuse choice; default review page does not show this candidate."
+  },
+  "C_SEODANG_BRUEGEL": {
+    "status": "commons_candidate",
+    "credit": "Pieter Bruegel the Elder, Children's Games. Kunsthistorisches Museum Vienna; reproduction: Inside Bruegel / Wikimedia Commons.",
+    "note": "Same work; Commons file page states public domain/PD-Art. KHM image licensing is separate. Review the chosen reproduction before app inclusion.",
+    "next_action": "Compare reproduction quality and confirm reuse choice; default review page does not show this candidate."
+  },
+  "C_KSH_REMBRANDT": {
+    "status": "commons_candidate",
+    "credit": "Rembrandt, Self Portrait at the Age of 63 (1669), National Gallery, London, NG221. Photograph: Tristan Surtel / Wikimedia Commons.",
+    "note": "Commons photograph is marked public domain, not a CC0 image licensed by the National Gallery. The frame is included; review page and image are retained without cropping.",
+    "next_action": "Check framed-photo suitability and Commons reuse statement; default review page does not show this candidate."
+  },
+  "C_KSH_DURER": {
+    "status": "ready",
+    "image_source_page": "https://www.sammlung.pinakothek.de/en/artwork/Qlx2QpQ4Xq",
+    "image_url": "https://cdn.thenetexperts.info/image/authenticated/s--HH2T-XzK--/q_80/artworks/ALBRECHT-DUERER-1471_SELBSTBILDNIS-IM-PELZROCK-537_1400482_CC-BY-SA_BSTGS.jpg",
+    "image_file": "images/C_KSH_DURER.jpg",
+    "image_license": "CC-BY-SA-4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "rights_evidence_url": "https://www.sammlung.pinakothek.de/en/artwork/Qlx2QpQ4Xq",
+    "credit": "Albrecht Dürer, Self-Portrait with Fur-Trimmed Robe, 1500. © Bayerische Staatsgemäldesammlungen – Alte Pinakothek München. CC BY-SA 4.0.",
+    "note": "Official artwork page supplies a download and CC BY-SA 4.0 link. Original file retained without edits.",
+    "next_action": "Show attribution, source and licence; if adapting the image, record changes and observe ShareAlike for that adaptation."
+  },
+  "C_BABY_UTAMARO_MFA": {
+    "image_source_page": "https://collections.mfa.org/objects/206585",
+    "rights_evidence_url": "https://www.mfa.org/collections/mfa-images/web-use-and-gallery-photography",
+    "image_license": "No open image licence verified; MFA website-use restrictions",
+    "credit": "Kitagawa Utamaro, Mother Carrying Child on Her Back. Museum of Fine Arts, Boston (service DB identification; image credit not yet verified).",
+    "note": "The collection object URL could not be retrieved by the research tool. MFA policy limits redistribution/publication; no image was copied.",
+    "next_action": "Confirm this exact object and obtain an explicitly licensed image; show the existing official link meanwhile."
+  },
+  "C_CHAEK_SOMERBY": {
+    "image_source_page": "https://www.historicnewengland.org/explore/collections-access/gusn/3094",
+    "rights_evidence_url": "https://www.historicnewengland.org/explore/reproductions/",
+    "image_license": "No open image licence verified; permission workflow published by institution",
+    "credit": "Frederic Thomas Somerby, Trompe l'oeil Painting, 1832. Historic New England, 1991.1590. Gift of Bertram K. and Nina Fletcher Little.",
+    "note": "Official object page and image links exist; a gift credit is not image reuse permission. No image was copied.",
+    "next_action": "Clarify permission for this art-collection image or verify a separately licensed reproduction; use title and official link meanwhile."
+  },
+  "C_DOGS_OUDRY": {
+    "image_source_page": "https://pop.culture.gouv.fr/notice/joconde/03630000162",
+    "rights_evidence_url": "https://pop.culture.gouv.fr/notice/joconde/03630000162",
+    "image_license": "Permission required per POP photographic-credit statement",
+    "credit": "Jean-Baptiste Oudry, La lice et ses petits, 1752. Musée de la Chasse et de la Nature, 71-2-1. Photos: © Nicolas Mathéus / © Sylvie Durand.",
+    "note": "The official POP record identifies the photograph credits and requires authorisation. Artwork metadata availability does not license the photographs. No image was copied.",
+    "next_action": "Obtain image permission or verify a separately licensed reproduction of the same 1752 work; show the official link meanwhile."
+  }
+}

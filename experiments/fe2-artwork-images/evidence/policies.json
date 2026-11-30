@@ -1,0 +1,44 @@
+[
+  {
+    "provider": "Met",
+    "url": "https://www.metmuseum.org/policies/terms-and-conditions",
+    "checked_at": "2026-11-30",
+    "finding": "Only materials designated Open Access are offered under CC0. Each object API was checked separately; no historic-artist inference is used."
+  },
+  {
+    "provider": "Pinakothek",
+    "url": "https://www.sammlung.pinakothek.de/en/usage",
+    "checked_at": "2026-11-30",
+    "finding": "For specifically marked works the institution permits CC BY-SA 4.0 use. Source, institution credit and changes must be identified. The Durer page is marked."
+  },
+  {
+    "provider": "National Gallery",
+    "url": "https://www.nationalgallery.org.uk/documentation/ngacuk/licences",
+    "checked_at": "2026-11-30",
+    "finding": "Institutional collection images are CC BY-NC-ND 4.0; do not treat these as CC0. The collected Rembrandt photograph instead has a distinct Commons source and status."
+  },
+  {
+    "provider": "KHM",
+    "url": "https://shop.khm.at/en/general-terms-and-conditions",
+    "checked_at": "2026-11-30",
+    "finding": "The institution publishes an image-permission process. Its object pages returned HTTP 403 during this audit; Commons alternatives are candidates, not institutional permission."
+  },
+  {
+    "provider": "MFA Boston",
+    "url": "https://www.mfa.org/collections/mfa-images/web-use-and-gallery-photography",
+    "checked_at": "2026-11-30",
+    "finding": "Educational viewing allowances are not a blanket open redistribution licence."
+  },
+  {
+    "provider": "Historic New England",
+    "url": "https://www.historicnewengland.org/explore/reproductions/",
+    "checked_at": "2026-11-30",
+    "finding": "An institutional permission workflow exists. Confirm applicability and authorisation for the selected art image."
+  },
+  {
+    "provider": "POP",
+    "url": "https://pop.culture.gouv.fr/notice/joconde/03630000162",
+    "checked_at": "2026-11-30",
+    "finding": "The object record names photographic rightsholders and requires authorisation."
+  }
+]

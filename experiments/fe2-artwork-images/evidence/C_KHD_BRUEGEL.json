@@ -1,0 +1,97 @@
+{
+  "comparison_id": "C_KHD_BRUEGEL",
+  "checked_at": "2026-11-30",
+  "source_url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=url%7Cextmetadata%7Csize&iiurlwidth=1200&titles=File%3AThe+Peasant+Wedding+%28Bruegel%29.jpg",
+  "title": "File:The Peasant Wedding (Bruegel).jpg",
+  "size": 260549307,
+  "width": 43283,
+  "height": 29567,
+  "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/The_Peasant_Wedding_%28Bruegel%29.jpg/1280px-The_Peasant_Wedding_%28Bruegel%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "thumbwidth": 1200,
+  "thumbheight": 820,
+  "responsiveUrls": {
+    "2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/The_Peasant_Wedding_%28Bruegel%29.jpg/3840px-The_Peasant_Wedding_%28Bruegel%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  "thumbattribs": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/The_Peasant_Wedding_%28Bruegel%29.jpg/1280px-The_Peasant_Wedding_%28Bruegel%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "decoding": "async",
+    "loading": "lazy",
+    "width": 1200,
+    "height": 820,
+    "srcset": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/The_Peasant_Wedding_%28Bruegel%29.jpg/3840px-The_Peasant_Wedding_%28Bruegel%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail 2x"
+  },
+  "url": "https://upload.wikimedia.org/wikipedia/commons/5/5f/The_Peasant_Wedding_%28Bruegel%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:The_Peasant_Wedding_(Bruegel).jpg",
+  "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/76686267",
+  "extmetadata": {
+    "DateTime": {
+      "value": "2019-02-19 01:01:17",
+      "source": "mediawiki-metadata",
+      "hidden": ""
+    },
+    "ObjectName": {
+      "value": "<div class=\"fn\">\n<div style=\"font-size:0.9em;display:inline-block;\">German:  <div style=\"display:inline-block\" dir=\"ltr\" lang=\"de\"><i>Bauernhochzeit <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q603751#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span></i></div></div><br><div style=\"font-weight:bold;display:inline-block;\"><div style=\"display:inline-block\" dir=\"ltr\" lang=\"en\"><i>The Peasant Wedding</i></div></div><div style=\"display: none;\">title QS:P1476,de:\"Bauernhochzeit <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q603751#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span>\"</div><div style=\"display: none;\">label QS:Lde,\"Bauernhochzeit <span class=\"mw-valign-text-top noprint\" typeof=\"mw:File/Frameless\"><a href=\"https://www.wikidata.org/wiki/Q603751#P1476\" title=\"Edit this at Wikidata\"><img alt=\"Edit this at Wikidata\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/OOjs_UI_icon_edit-ltr-progressive.svg/20px-OOjs_UI_icon_edit-ltr-progressive.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"10\" height=\"10\" class=\"mw-file-element\" data-file-width=\"20\" data-file-height=\"20\"></a></span>\"</div><div style=\"display: none;\">label QS:Les,\"La boda campesina\"</div><div style=\"display: none;\">label QS:Lhu,\"Parasztlakodalom\"</div><div style=\"display: none;\">label QS:Leu,\"Nekazarien ezkontza\"</div><div style=\"display: none;\">label QS:Lca,\"La boda camperola\"</div><div style=\"display: none;\">label QS:Lbe,\"Сялянскае вяселле\"</div><div style=\"display: none;\">label QS:Lfa,\"عروسی روستایی\"</div><div style=\"display: none;\">label QS:Lzh,\"农民婚礼\"</div><div style=\"display: none;\">label QS:Lda,\"Bondebryllup\"</div><div style=\"display: none;\">label QS:Lro,\"Nuntă țărănească\"</div><div style=\"display: none;\">label QS:Lja,\"農民の婚宴\"</div><div style=\"display: none;\">label QS:Lsv,\"Bondbröllop\"</div><div style=\"display: none;\">label QS:Lhe,\"חתונה כפרית\"</div><div style=\"display: none;\">label QS:Lko,\"농부의 결혼식\"</div><div style=\"display: none;\">label QS:Leo,\"La Kampara Geedziĝo\"</div><div style=\"display: none;\">label QS:Lit,\"Banchetto nuziale\"</div><div style=\"display: none;\">label QS:Lfr,\"Le Repas de noce\"</div><div style=\"display: none;\">label QS:Let,\"Talupoja pulm\"</div><div style=\"display: none;\">label QS:Lpt,\"A Boda Camponesa\"</div><div style=\"display: none;\">label QS:Llv,\"Zemnieku kāzas\"</div><div style=\"display: none;\">label QS:Lsl,\"Kmečka poroka\"</div><div style=\"display: none;\">label QS:Ltr,\"Köy Düğünü\"</div><div style=\"display: none;\">label QS:Lel,\"Χωριάτικος γάμος\"</div><div style=\"display: none;\">label QS:Lth,\"งานแต่งงานของชาวนา\"</div><div style=\"display: none;\">label QS:Lnn,\"De Boerenbruiloft\"</div><div style=\"display: none;\">label QS:Lnb,\"De Boerenbruiloft\"</div><div style=\"display: none;\">label QS:Lnl,\"De Boerenbruiloft\"</div><div style=\"display: none;\">label QS:Lhy,\"Գյուղական հարսանիք\"</div><div style=\"display: none;\">label QS:Larz,\"عرس الفلاحين\"</div><div style=\"display: none;\">label QS:Lpl,\"Chłopskie wesele\"</div><div style=\"display: none;\">label QS:Lru,\"Крестьянская свадьба\"</div><div style=\"display: none;\">label QS:Len,\"The Peasant Wedding\"</div><div style=\"display: none;\">label QS:Lar,\"حفل زفاف الفلاحين\"</div><div style=\"display: none;\">label QS:Lbr,\"Eured kouerien\"</div><div style=\"display: none;\">label QS:Luk,\"Селянське весілля\"</div></div>",
+      "source": "commons-desc-page"
+    },
+    "CommonsMetadataExtension": {
+      "value": 1.2,
+      "source": "extension",
+      "hidden": ""
+    },
+    "Categories": {
+      "value": "The Peasant Wedding by Pieter Bruegel (I)|PD-old-100-expired|PD-Art (PD-old-auto-expired)|Artworks with Wikidata item|Artworks with known accession number|Large images|CC-PD-Mark|Artworks with accession number from Wikidata|Artworks with the same artist and author|Gigapixel images from the Inside Bruegel Project|Artworks with Wikidata item redundant author|Artworks digital representation of 2D work",
+      "source": "commons-categories",
+      "hidden": ""
+    },
+    "Assessments": {
+      "value": "",
+      "source": "commons-categories",
+      "hidden": ""
+    },
+    "Artist": {
+      "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Pieter_Bruegel_the_Elder\" class=\"extiw\" title=\"w:en:Pieter Bruegel the Elder\"><span title=\"Flemish painter (1526–1569)\">Pieter Bruegel the Elder</span></a></bdi>",
+      "source": "commons-desc-page"
+    },
+    "ImageDescription": {
+      "value": "Питер Брейгель Старший. Крестьянская свадьба. 1568. Дерево, масло. 114 × 164 см. Музей истории искусств, Вена",
+      "source": "commons-desc-page"
+    },
+    "DateTimeOriginal": {
+      "value": "1 January 1568<div style=\"display: none;\">date QS:P571,+1568-01-01T00:00:00Z/11</div>",
+      "source": "commons-desc-page"
+    },
+    "Credit": {
+      "value": "<a rel=\"nofollow\" class=\"external free\" href=\"http://insidebruegel.net/\">http://insidebruegel.net/</a>",
+      "source": "commons-desc-page"
+    },
+    "LicenseShortName": {
+      "value": "Public domain",
+      "source": "commons-desc-page",
+      "hidden": ""
+    },
+    "UsageTerms": {
+      "value": "Public domain",
+      "source": "commons-desc-page"
+    },
+    "AttributionRequired": {
+      "value": "false",
+      "source": "commons-desc-page",
+      "hidden": ""
+    },
+    "Copyrighted": {
+      "value": "False",
+      "source": "commons-desc-page",
+      "hidden": ""
+    },
+    "Restrictions": {
+      "value": "",
+      "source": "commons-desc-page",
+      "hidden": ""
+    },
+    "License": {
+      "value": "pd",
+      "source": "commons-templates",
+      "hidden": ""
+    }
+  }
+}
