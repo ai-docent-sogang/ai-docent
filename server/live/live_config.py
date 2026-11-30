@@ -43,6 +43,7 @@ def _env_choice(name, default, allowed):
 LIVE_MODEL = _env_text("LIVE_MODEL", "gemini-3.8-live")
 LIVE_VOICE = _env_text("LIVE_VOICE", "Kore")
 
+
 # 짧은 추임새를 발화로 감지하는 빈도를 줄인다. Live 문서의 종료 무음 권장 범위는 500~800ms다.
 # SDK 필드는 google-genai 2.34.0의 AutomaticActivityDetection·StartSensitivity 참고.
 LIVE_START_SENSITIVITY = _env_choice("LIVE_START_SENSITIVITY", "LOW", ("LOW", "HIGH"))
@@ -59,6 +60,21 @@ FRAME_POLICY = _env_choice("LIVE_FRAME_POLICY", "every", ("every", "on_speech"))
 # - per_artwork는 작품이 바뀔 때 한 번에 준다(조회 왕복이 없어 질문당 약 1초 빠르다).
 LIVE_FACTS = _env_choice("LIVE_FACTS", "per_question", ("per_question", "per_artwork"))
 
+# 작품 인식 직후 기본 설명 (담당 BE1, 실행 계획 v2 ①)
+# 설명문은 FE3가 DB(initial_description)에 2문장으로 고정해 두었다(11/28 PR #37). 모델은 줄이지 않고 그대로 읽는다.
+# - as_written(기본): 적힌 그대로 읽는다
+# - short / medium: 예전 30초 해설을 모델이 줄이던 방식(11/28 테스트용, 연도 오류가 있어 기본값에서 뺐다)
+LIVE_INTRO = _env_choice("LIVE_INTRO", "as_written", ("as_written", "short", "medium", "full"))
+
+INTRO_LENGTH = {
+    "as_written": "say the INITIAL DESCRIPTION exactly as written, word for word, without shortening or adding",
+    "short": ("two short sentences: the first gives the title, artist, and the year or century it was "
+              "painted; the second points out one thing to notice"),
+    "medium": ("three short sentences: title, artist, and the year or century it was painted; one thing to "
+               "notice; and one sentence on the technique or meaning"),
+    "full": "say the whole INITIAL DESCRIPTION, keeping its content and order",
+}
+
 # Live가 작품을 못 알아보면(unknown) 기준 이미지 검색(server/artwork_recognizer.py)으로 한 번 더 판단한다.
 # on이면 `uv sync --extra recognition`이 필요하다. 기본은 off(Live의 판단만 쓴다).
 RECOGNIZER_FALLBACK = _env_choice("LIVE_RECOGNIZER_FALLBACK", "off", ("off", "on"))
@@ -72,7 +88,7 @@ def env_summary_line():
     return (f"[live] model={LIVE_MODEL} voice={LIVE_VOICE} frame_policy={FRAME_POLICY} "
             f"start={LIVE_START_SENSITIVITY} silence={LIVE_SILENCE_MS}ms "
             f"prefix={LIVE_PREFIX_MS}ms idle={PHONE_IDLE_S:g}s facts={LIVE_FACTS} "
-            f"recognizer_fallback={RECOGNIZER_FALLBACK}")
+            f"recognizer_fallback={RECOGNIZER_FALLBACK} intro={LIVE_INTRO}")
 
 
 _config_line_printed = False
@@ -177,6 +193,8 @@ def handsfree_instruction(profile, artworks):
         "HOW THIS CONVERSATION WORKS:\n"
         "- You receive the visitor's camera images every few seconds and hear them continuously. "
         "There is no button: speak naturally, and stop if the visitor starts talking.\n"
+        "- If the visitor interrupts you with \"stop\", \"wait\", or \"enough\", it is not a question: "
+        "say only a very short \"Okay.\" and wait quietly for their next question.\n"
         "- At the start, greet once briefly and ask where the visitor is from and what kind of art "
         "they enjoy. Do not describe a painting before you have looked at the camera.\n"
         "- Before you talk about a painting, look at the latest camera image and call "
@@ -187,6 +205,19 @@ def handsfree_instruction(profile, artworks):
            "The function result contains the ARTWORK facts and COMPARISON OPTIONS; answer only from "
            "that result. ")
         + "The EXHIBITION list gives titles only, not facts.\n"
+        "- When report_current_artwork identifies a painting with \"introduced\": false, introduce it right "
+        "away without waiting for a question. Base the introduction only on its INITIAL DESCRIPTION. "
+        "Length: " + INTRO_LENGTH[LIVE_INTRO] + ". Say it in the visitor's language. "
+        "Do not add any detail that is not in the INITIAL DESCRIPTION. Say years and centuries exactly as "
+        "written there; never change a number. "
+        "If there is no INITIAL DESCRIPTION, say only the title, artist, and period from the result. "
+        "If the introduction does not already end with a question, add one separate short sentence inviting "
+        "them to ask about anything they are curious about; it does not count toward the sentence limit. "
+        "When \"introduced\" is true, do not introduce the painting again on your own. If "
+        "\"returned_from_another_painting\" is true, say one short sentence welcoming them back to this "
+        "painting by its title and ask if they have any other questions; otherwise just continue the "
+        "conversation. If the visitor asks to hear the introduction again, give it again from the "
+        "INITIAL DESCRIPTION.\n"
         '- If you are not sure which painting is in view, call report_current_artwork with "unknown" '
         "and kindly ask the visitor to point the camera at the painting. Never guess between two works.\n"
         "- Before you start a comparison with a foreign painting, call report_comparison with its "

@@ -45,6 +45,7 @@ class LiveConversation:
     def __init__(self, *, mode, artwork_id, profile, visit, artworks, comparisons,
                  resume_store, vlog, saved=None):
         self.mode = mode
+        self.introduced = set()   # 기본 설명을 이미 한 작품
         self.profile = profile
         self.visit = visit
         self.artworks = artworks
@@ -165,6 +166,12 @@ class LiveConversation:
                 return {"artwork_id": UNKNOWN,
                         "instruction": "You cannot tell which painting is in view. Do not describe any "
                                        "painting. Kindly ask the visitor to point the camera at the painting."}
+            # 인식 직후 기본 설명은 작품마다 한 번만 한다(같은 작품을 다시 비춰도 반복하지 않는다).
+            # 다른 작품을 보다가 돌아온 경우에만 한 문장으로 반긴다(잠깐 시선을 돌린 경우는 조용히 기다린다).
+            previous = self.state["artwork_id"]
+            introduced = artwork_id in self.introduced
+            returned = introduced and bool(previous) and previous != artwork_id
+            self.introduced.add(artwork_id)
             self.state["artwork_id"] = artwork_id
             self.vlog.event("artwork_identified", artwork_id=artwork_id, via=via)
             self.save_resume()
@@ -179,6 +186,10 @@ class LiveConversation:
                 "artwork_id": artwork_id,
                 "artwork": (artwork_card(found) if live_config.LIVE_FACTS == "per_question"
                             else build_artwork_context(found)),
+                "introduced": introduced,
+                "returned_from_another_painting": returned,
+                # 다시 듣고 싶다고 할 때도 같은 소개를 할 수 있게 원문은 매번 넘긴다.
+                "initial_description": "INITIAL DESCRIPTION: " + (found.get("initial_description") or "").strip(),
                 "comparison_options": comparison_block(self.comparisons, artwork_id, self.profile, used),
                 # comparison_options와 같은 순서. report_comparison에 넣을 값이다.
                 "comparison_ids": ranked_comparison_ids(
