@@ -3,10 +3,28 @@
 - 기준: `main`의 `8705e98d5334c4ba7de48d652df05c18896008d6` (비교쌍 21건).
 - 수집·확인일: 2026-11-30 (한국 기준).
 - 브랜치: `exp/fe2-artwork-images`.
-- **앱 코드, 서버, 기존 CSV, 작품·비교쌍 선정은 변경하지 않는다.** 수집 결과는 이 폴더에서만 관리한다.
+- **실험 브랜치의 실제 앱에 이미지 연결 완료.** 기존 서비스 CSV와 작품·비교쌍 선정은 유지한다. main에는 반영하지 않는다.
+- 한국 작품 11점도 Drive에서 받아 원본 SHA-256을 기존 demo_manifest와 대조했다. 앱에서는 비율을 유지해 최대 1400px로 축소한 JPEG를 쓴다. 원본을 자르거나 색을 바꾸지 않았다.
 - 공식 공개 이미지 12건(메트 11건 CC0 + 뒤러 1건 CC BY-SA 4.0), Commons 대체 후보 3건, 이미지 보류 6건. 총 JPG 15장.
 
-## 바로 확인하기
+## 실제 앱에서 시험하기
+
+```bash
+git fetch origin
+git switch exp/fe2-artwork-images
+uv sync --frozen
+uv run uvicorn server.app:app --host 0.0.0.0 --port 8000
+```
+
+평소처럼 앱을 시작한다. 작품이 인식되면 관람 화면에 한국 작품 사진이 뜨고, AI가 비교 작품을 보고하면 해외 작품과 나란히 표시된다. 작품명 칩을 누르면 상세 화면에서도 같은 사진과 출처를 볼 수 있다. 기존 Live와 요청·응답 경로 모두 같은 작품/비교 ID로 이미지 목록을 조회한다.
+
+- **Image settings → Show artwork images**: 실제 앱 안에서 사진을 끄고 켜며 비교한다. 화면의 기존 제목·링크 기능은 유지된다.
+- **Include alternative image candidates**: Commons 후보 3건을 선택해서 표시한다. 기본은 꺼짐이다.
+- 한국 작품 11점, 해외 공식 공개 이미지 12점이 기본 대상이다. 후보 포함 시 해외 15점이다. 보류 6건과 이미지 로딩 실패 시 소장처 링크를 표시한다.
+- 이미지·출처는 별도 HTTP API가 전달한다. Gemini 지시문, 모델 및 Live 메시지 형식은 변경하지 않았다. 이미지 파일도 우리 서버에서 제공하므로 관람객이 Drive에 로그인할 필요가 없다.
+- 실제 관람 중 카메라·마이크는 기존과 같이 HTTPS가 필요하다. 로컬 PC는 localhost로 시험할 수 있다.
+
+## 수집 자료만 별도로 보기
 
 이 브랜치를 받은 뒤 `experiments/fe2-artwork-images/review.html`을 브라우저로 연다. 별도 API 키와 서버 없이 로컬 사진과 정보를 볼 수 있다.
 
@@ -20,6 +38,7 @@
 | 파일 | 내용 |
 | --- | --- |
 | `catalog.csv`, `catalog.json` | 비교쌍 21건을 현재 ID로 연결. 이미지 URL·로컬 경로·이용 조건·출처·확인일·크레딧·해시·크기·해상도·상태·남은 조치 |
+| `domestic/`, `domestic_catalog.json` | 한국 11점 앱용 JPEG와 출처·이용 조건·원본/축소본 해시 |
 | `images/` | 제공자가 공개한 원본 JPEG 15장. 크롭·색상 변경 없이 저장 (Commons는 제공된 1280px 썸네일) |
 | `evidence/` | 메트 공식 API 14건의 필요한 필드, Commons 파일 설명 API 3건, 기관 정책 확인 메모 |
 | `supplemental_sources.json` | 비메트 7건의 출처와 판단. 불확실한 부분은 후보·보류로 기록 |
@@ -86,4 +105,6 @@ python experiments/fe2-artwork-images/build_catalog.py
 
 ## 검증 범위
 
-21건 ID 연결, 공식 API objectID 일치, 이미지 URL/출처/조건/크레딧 필수값, 저장 파일 SHA-256 및 JPEG 디코딩, 15장 접촉표 육안 확인까지 수행했다. 파일은 실제 앱의 서버 응답에 아직 연결하지 않았고 휴대폰 앱/네트워크 현장 시험도 하지 않았다.
+21건 ID 연결, 공식 API objectID 일치, 이미지 URL/출처/조건/크레딧 필수값, 저장 파일 SHA-256 및 JPEG 디코딩, 15장 접촉표 육안 확인까지 수행했다. 실제 앱 이미지 API(한국 11점·비교 21건·JPEG 26개)의 해시와 후보 선택 경계를 검증했다. 390×844 Chromium에서 앱 시작 → 모의 Live 작품/비교 이벤트 → 사진 로드·상세·후보 선택·사진 끄기/켜기·보류 링크·멈춤·관람 종료를 확인했다. 실제 Gemini와 아이폰·현장 네트워크 시험은 아직 하지 않았다.
+
+실행한 검사: `uv run python tests/test_artwork_images.py`, `node tests/test_artwork_images.mjs`, `node tests/test_app_mic_toggle.mjs`, 기존 Live 플레이어·대화 검사, `tests/test_artwork_images_browser.mjs`. 기존 운영 API 검사에서는 34개 중 1개가 실패했는데, 변경 전부터 `relay.comparisons == 20`을 고정 검사하는 줄에 현재 DB 21건이 들어가 생기는 불일치다. 이미지 변경과 무관하며 이 실험에서는 수정하지 않았다.

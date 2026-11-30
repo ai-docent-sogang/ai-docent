@@ -86,6 +86,7 @@
           <div class="camera-top-chip"><span class="live-dot"></span> LIVE VIEW</div>
           <button id="artwork-shortcut" class="recognition-chip" type="button" hidden><span>ARTWORK RECOGNIZED</span><strong id="recognized-title"></strong><span aria-hidden="true">↗</span></button>
         </div>
+        <section id="artwork-image-preview" class="artwork-image-pair compact" aria-label="Artwork comparison images" hidden></section>
         <div class="status-line"><span class="status-dot"></span><span id="status" role="status" aria-live="polite">Ready to explore.</span></div>
         <div id="log" class="chat-log" aria-label="Conversation transcript" aria-live="polite"></div>
         <div class="talk-area">
@@ -95,6 +96,7 @@
         <button id="stop-response" class="stop-response" type="button" aria-label="Stop narration">■ Stop narration</button>
         <form id="text-form" class="text-form"><label class="sr-only" for="text-input">Type a question</label><input id="text-input" placeholder="Or type your question…" autocomplete="off"><button type="submit" aria-label="Send question">➤</button></form>
         <div class="utility-row"><button id="test-voice" type="button">Test audio</button><button id="replay" type="button" disabled>↻ Replay response</button><button id="finish" type="button">End visit</button></div>
+        <details class="image-options"><summary>Image settings</summary><label><input id="show-artwork-images" type="checkbox" checked> Show artwork images</label><label><input id="include-image-candidates" type="checkbox"> Include alternative image candidates</label></details>
         <div id="audio-status" role="status" aria-live="polite" class="audio-status"></div><div id="meta" class="debug-meta" hidden></div>
       </section>
 
@@ -121,6 +123,7 @@
       <div class="eyebrow" id="details-eyebrow">KOREAN ARTWORK</div>
       <h2 id="details-title">Artwork details</h2>
       <p id="details-subtitle"></p>
+      <section id="details-image-pair" class="artwork-image-pair" aria-label="Artwork images and credits" hidden></section>
       <div id="details-comparison" class="comparison-detail" hidden>
         <div class="comparison-divider">A CROSS-CULTURAL CONNECTION</div>
         <h3 id="comparison-title"></h3><p id="comparison-subtitle"></p>

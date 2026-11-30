@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import admin as admin_api
+from . import artwork_images as image_api
 from . import session as sessions
 from .content import load_artworks, load_comparisons
 from .gemini_client import make_client
@@ -24,6 +25,7 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 app = FastAPI()
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+app.include_router(image_api.router)
 
 # CSV는 서버를 켤 때 한 번만 읽는다. CSV를 고쳤으면 서버를 다시 켜야 반영된다.
 artworks = load_artworks()
