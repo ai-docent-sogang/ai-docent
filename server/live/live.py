@@ -216,6 +216,9 @@ async def live(ws: WebSocket):
         if jpeg:
             await send_frame(session, jpeg)
 
+    from .pointing import PointingSelection
+    pointing = PointingSelection(conversation, client, lambda: state["session"])
+
     async def browser_to_gemini():
         while True:
             msg = await ws.receive()
@@ -229,9 +232,14 @@ async def live(ws: WebSocket):
                     data = json.loads(msg["text"])
                 except ValueError:
                     continue
+                if mode == "handsfree" and data.get("type") in ("pointing_start", "pointing_capture", "auto_resume"):
+                    await pointing.handle(data)
+                    continue
                 if data.get("type") == "ping":
                     continue    # 살아 있다는 신호. 받기만 하고 Gemini로 보내지 않는다.
                 if mode == "handsfree" and data.get("type") == "frame":
+                    if state["pointing_locked"]:
+                        continue
                     try:
                         jpeg = base64.b64decode(data.get("jpeg") or "", validate=True)
                     except (binascii.Error, ValueError):
@@ -314,6 +322,7 @@ async def live(ws: WebSocket):
                 for call in m.tool_call.function_calls or []:
                     via = "function"
                     if (call.name == "report_current_artwork" and settings.RECOGNIZER_FALLBACK == "on"
+                            and not state["pointing_locked"]
                             and str((call.args or {}).get("artwork_id") or "") not in conversation.artworks):
                         # Live가 모르겠다고 했다. 최근 사진을 기준 이미지 검색으로 한 번 더 본다.
                         found = await recognize_unknown(state["last_jpeg"], artworks, client)
@@ -523,6 +532,7 @@ receive()는 한 턴마다 끝나므로 연결이 유지되는 동안 반복해�
     except WebSocketDisconnect:
         pass
     finally:
+        await pointing.close()
         # 종료 시점부터 재개 유효 시간을 센다. 새 연결의 핸들은 덮어쓰지 않는다.
         ended = sessions.get_session(sid) is not visit
         phone_idle = (phone_silent is not None and phone_silent.done()

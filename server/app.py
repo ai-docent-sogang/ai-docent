@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from .static_types import configure_static_types
 
 from . import admin as admin_api
 from . import artwork_images as image_api
@@ -24,6 +25,7 @@ from .prompts import GREETING
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 app = FastAPI()
+configure_static_types()
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(image_api.router)
 

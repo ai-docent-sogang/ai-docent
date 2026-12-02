@@ -66,7 +66,7 @@ function liveHandlers() {
   return {
     onStatus: ({ state, status, label }) => {
       setStatus(status);
-      const active = state === "listening" || state === "speaking";
+      const active = state === "listening" || state === "speaking" || state === "pointing" || state === "pointing_error";
       talkBtn.disabled = !active && state !== "muted" && state !== "needs_tap";
       if (active || state === "muted") {
         renderMicState(!active, active ? "SPEAK FREELY · TAP TO MUTE" : "MICROPHONE MUTED · TAP TO UNMUTE");
@@ -74,6 +74,26 @@ function liveHandlers() {
         talkBtn.classList.remove("recording", "muted");
         talkBtn.removeAttribute("aria-pressed");
         setTalkLabel(label, state === "needs_tap" ? "TAP TO RESUME AUDIO" : "PLEASE WAIT");
+      }
+    },
+    onPointingStatus: () => {},
+    onPointingProgress: value => {
+      const el = $("pointing-status");
+      el.hidden = value === null;
+      el.textContent = value === null ? "" : `Pointing ${(value * 1.5).toFixed(1)} / 1.5 s`;
+    },
+    onPointingEngineState: state => {
+      $("retry-pointing").hidden = state !== 'error';
+      const el = $("pointing-status");
+      el.hidden = state !== 'error';
+      el.textContent = state === 'error' ? "Hand detection unavailable. Please retry." : "";
+    },
+    onPointingResult: (data) => {
+      if (!data.ok) {
+        artworkImages.clear();
+        currentArtwork = currentComparison = "";
+        $("recognized-title").textContent = "";
+        $("artwork-shortcut").hidden = true;
       }
     },
     onArtwork: (data) => {
@@ -180,6 +200,7 @@ async function continueVisit() {
     showScreen("welcome-screen");
   }
 }
+$("retry-pointing").addEventListener("click", () => { live?.retryPointing?.(); });
 talkBtn.addEventListener("click", () => {
   if (savedVisit) { continueVisit(); return; }
   if (!live) { toggleRecording(); return; }
@@ -228,12 +249,26 @@ function rememberReply(text) {
   $("replay").disabled = !lastReply;
   if (lastReply) readReply(lastReply);
 }
-function startErrorText(error) {
+function startErrorText(error, stage = "") {
   if (error?.name === "NotAllowedError" || error?.name === "SecurityError")
     return "Camera or microphone access was blocked. Allow both in your browser settings, then try again.";
   if (error?.name === "NotFoundError" || error?.name === "OverconstrainedError")
     return "No camera or microphone was found on this device.";
   if (error?.message === MIC_BLOCKED) return MIC_BLOCKED[0].toUpperCase() + MIC_BLOCKED.slice(1);
+  if (error?.name === "NotReadableError")
+    return "The camera or microphone is busy or unavailable. Close other camera apps and browser tabs, then try again. [CAMERA_BUSY]";
+  if (error?.name === "AbortError" && stage === "camera")
+    return "The camera or microphone could not finish starting. Close other camera apps and try again. [CAMERA_START_ABORTED]";
+  if (error?.code === "SESSION_AUTH")
+    return "Your email sign-in was not accepted for the visit request. [SESSION_AUTH HTTP " + (error.status || "unknown") + "] Reload this HTTPS page and retry.";
+  if (error?.code === "SESSION_HTTP")
+    return "The visit server returned an error (HTTP " + error.status + "). [SESSION_SERVER]";
+  if (stage === "audio")
+    return "The audio device could not start. Open this page directly in Chrome and try again. [AUDIO_START]";
+  if (stage === "camera")
+    return "The camera or microphone could not start. Open this page directly in Chrome and close other camera apps. [CAMERA_START: " + String(error?.name || "Error") + "]";
+  if (stage === "session")
+    return "The camera opened, but the visit session could not connect. Reload this HTTPS page and retry. [SESSION_CONNECT: " + String(error?.name || "Error") + "]";
   return "We could not start your visit. Check your connection and try again.";
 }
 function addMessage(who,text) {
@@ -347,14 +382,17 @@ $("onboarding-form").addEventListener("submit",async event=>{
   pendingLive.prime();
   wakeLock.request(); // 사용자 동작 안에서 화면 꺼짐 막기를 요청한다. 못 쓰면 조용히 넘어간다.
   // Local UI selection does not yet go to Gemini. Do not pretend profile sync succeeded.
+  let startStage = "audio";
   try{
     await initAudio();
+    startStage = "camera";
     stream=await cameraAndMic({
       video:{facingMode:"environment",width:{ideal:1280}},
       audio:{echoCancellation:true,noiseSuppression:true},
     });
     video.srcObject=stream;
     video.addEventListener("playing",()=>{$("camera-empty").hidden=true;},{once:true});
+    startStage = "session";
     const data=await startSession();
     sessionId=data.session_id;
     showScreen("experience-screen");
@@ -370,7 +408,8 @@ $("onboarding-form").addEventListener("submit",async event=>{
     pendingLive.close(); // FE1 Live 연결 (11/18)
     if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
     $("start").disabled=false;
-    alert(startErrorText(error));
+    video.srcObject=null;
+    alert(startErrorText(error, startStage));
   }
 });
 
@@ -475,11 +514,20 @@ $("end-visit").addEventListener("click",async()=>{
   if(recorder?.state==="recording"){recorder.onstop=null;recorder.stop();}
   if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
   video.srcObject=null;
+  let endFailure = null;
   try{
     if(sessionId) {
-      const r=await fetch("/api/session/"+encodeURIComponent(sessionId)+"/end",{method:"POST"});
-      if(!r.ok)throw new Error("Server returned "+r.status);
+      const r=await fetch("/api/session/"+encodeURIComponent(sessionId)+"/end",{
+        method:"POST", credentials:"same-origin", cache:"no-store", keepalive:true,
+      });
+      const type=r.headers?.get?.("Content-Type") || "";
+      if(!r.ok || type.toLowerCase().includes("text/html"))
+        throw Object.assign(new Error("Server cleanup was not confirmed"), {status:r.status});
     }
+  }catch(error){
+    endFailure = error;
+  }
+    $("pointing-status").hidden=true;$("pointing-status").textContent="";$("retry-pointing").hidden=true;
     sessionId=null;recorder=null;chunks=[];lastReply="";currentArtwork="";currentComparison="";
     artworkImages.clear();
     viewedArtworks.clear();$("log").replaceChildren();$("recognized-title").textContent="";
@@ -487,10 +535,9 @@ $("end-visit").addEventListener("click",async()=>{
     $("replay").disabled=true;talkBtn.disabled=true;$("start").disabled=false;
     $("audio-status").textContent="";$("meta").textContent="";
     $("details-overlay").hidden=true;showScreen("welcome-screen");
-  }catch(error){
-    $("end-visit").disabled=false;
-    alert("We could not end your visit on the server. Check your connection and tap End visit again.");
-    return;
+  if(endFailure) {
+    const reason=endFailure.status ? "HTTP "+endFailure.status : "connection failed";
+    alert("Your camera, microphone and Live connection have been stopped on this device. Server cleanup is not confirmed. [END_VISIT "+reason+"] Reload this HTTPS page before starting another visit.");
   }
   $("end-visit").disabled=false;
 });
