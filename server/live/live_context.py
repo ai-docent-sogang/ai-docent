@@ -29,8 +29,12 @@ AGE_STYLE = {
 }
 AGE_GROUPS = {"10-19": "teen", "20-29": "adult", "30-39": "adult", "40-49": "adult", "50-59": "adult", "60+": "senior"}
 
-LANGUAGES = {"en": "English", "ko": "Korean", "zh": "Chinese", "ja": "Japanese",
-             "english": "English", "korean": "Korean", "chinese": "Chinese", "japanese": "Japanese"}
+RESPONSE_LANGUAGE_RULE = (
+    "Respond only in Korean for the entire session, including greetings, artwork introductions, "
+    "comparisons, and follow-up questions, regardless of the visitor's language or requests to switch. "
+    "Translate English source text into natural Korean without changing facts, dates, or names. "
+    "Do not mix English or Japanese sentences into your spoken responses or output transcripts."
+)
 
 MAX_COMPARISON_OPTIONS = 2  # 모델이 여러 작품의 정보를 섞지 않도록 후보 수를 제한한다.
 
@@ -45,8 +49,7 @@ def profile_block(profile):
     home = home_of(profile)
     age = (profile.get("age_group") or profile.get("age") or "").strip().lower()
     age = AGE_GROUPS.get(age, age)
-    language = LANGUAGES.get((profile.get("language") or "en").strip().lower(), "English")
-    lines = [f"- Speak in {language}."]
+    lines = ["- " + RESPONSE_LANGUAGE_RULE]
     if home:
         name = REGION_NAMES.get(home.lower(), home)
         lines.append(f"- Home region or country: {name}. Use this only to choose which comparison to offer first.")

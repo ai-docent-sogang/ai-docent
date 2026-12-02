@@ -61,13 +61,13 @@ FRAME_POLICY = _env_choice("LIVE_FRAME_POLICY", "every", ("every", "on_speech"))
 LIVE_FACTS = _env_choice("LIVE_FACTS", "per_question", ("per_question", "per_artwork"))
 
 # 작품 인식 직후 기본 설명 (담당 BE1, 실행 계획 v2 ①)
-# 설명문은 FE3가 DB(initial_description)에 2문장으로 고정해 두었다(11/28 PR #37). 모델은 줄이지 않고 그대로 읽는다.
-# - as_written(기본): 적힌 그대로 읽는다
+# 설명문은 FE3의 DB(initial_description)를 사용한다. 내용·연도는 유지하고 한국어로 전달한다.
+# - as_written(기본): 내용을 생략하거나 추가하지 않고 한국어로 번역한다
 # - short / medium: 예전 30초 해설을 모델이 줄이던 방식(11/28 테스트용, 연도 오류가 있어 기본값에서 뺐다)
 LIVE_INTRO = _env_choice("LIVE_INTRO", "as_written", ("as_written", "short", "medium", "full"))
 
 INTRO_LENGTH = {
-    "as_written": "say the INITIAL DESCRIPTION exactly as written, word for word, without shortening or adding",
+    "as_written": "give a faithful Korean translation of the complete INITIAL DESCRIPTION without shortening or adding facts",
     "short": ("two short sentences: the first gives the title, artist, and the year or century it was "
               "painted; the second points out one thing to notice"),
     "medium": ("three short sentences: title, artist, and the year or century it was painted; one thing to "
@@ -205,7 +205,7 @@ def handsfree_instruction(profile, artworks):
         + "The EXHIBITION list gives titles only, not facts.\n"
         "- When report_current_artwork identifies a painting with \"introduced\": false, introduce it right "
         "away without waiting for a question. Base the introduction only on its INITIAL DESCRIPTION. "
-        "Length: " + INTRO_LENGTH[LIVE_INTRO] + ". Say it in the visitor's language. "
+        "Length: " + INTRO_LENGTH[LIVE_INTRO] + ". Say it only in Korean. "
         "Do not add any detail that is not in the INITIAL DESCRIPTION. Say years and centuries exactly as "
         "written there; never change a number. "
         "If there is no INITIAL DESCRIPTION, say only the title, artist, and period from the result. "

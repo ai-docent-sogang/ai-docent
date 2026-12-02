@@ -13,12 +13,6 @@ const talkBtn = $("talk");
 const artworkImages = createArtworkImages({ preview: $("artwork-image-preview"), details: $("details-image-pair"), base: API_BASE });
 $("show-artwork-images").addEventListener("change", event => artworkImages.setEnabled(event.target.checked));
 $("include-image-candidates").addEventListener("change", event => artworkImages.setCandidates(event.target.checked));
-const regionLanguages = {
-  "north-america": "English",
-  "europe": "English", // European region includes multiple languages; English is a provisional default.
-  "china": "Chinese",
-  "japan": "Japanese",
-};
 // 작품·비교 정보는 서버가 보내 준다(11/18, FE1). 전에는 이 파일에 손으로 베껴 뒀는데
 // data/comparisons.csv가 20점으로 늘자 14개가 요약에서 사라지고 ID 하나는 죽었다.
 let sessionId = null;
@@ -105,7 +99,7 @@ function liveHandlers() {
 async function startLive(conversation, session) {
   setStatus("Connecting to your guide…");
   // 값 이름 맞추기는 11/18 회의 의제. 지금은 화면 선택값을 그대로 보낸다.
-  const profile = { country: $("region-select").value, age_group: $("age-select").value, language: "en" };
+  const profile = { country: $("region-select").value, age_group: $("age-select").value, language: "ko" };
   try {
     await conversation.open({ sessionId: session.session_id, profile, stream });
     live = conversation;
@@ -254,7 +248,7 @@ function addMessage(who,text) {
 function getSelectedRegion() {
   return $("region-select").options[$("region-select").selectedIndex]?.text || "North America";
 }
-function updateLanguageLabel() { $("language-value").textContent = regionLanguages[$("region-select").value] || "English"; }
+function updateLanguageLabel() { $("language-value").textContent = "Korean"; }
 $("region-select").addEventListener("change", updateLanguageLabel);
 updateLanguageLabel();
 
