@@ -826,7 +826,7 @@ saved_config = (settings.LIVE_MODEL, settings.LIVE_VOICE, settings.FRAME_POLICY,
 check("켤 때 찍는 한 줄에 지금 값이 다 들어간다",
       settings.env_summary_line() == "[live] model=gemini-3.8-live voice=Kore frame_policy=every "
       "start=LOW silence=700ms prefix=300ms idle=30s facts=per_question "
-      "recognizer_fallback=off", settings.env_summary_line())
+      "recognizer_fallback=off intro=as_written", settings.env_summary_line())
 (settings.LIVE_MODEL, settings.LIVE_VOICE, settings.FRAME_POLICY, settings.LIVE_START_SENSITIVITY,
  settings.LIVE_SILENCE_MS, settings.LIVE_PREFIX_MS, settings.PHONE_IDLE_S) = saved_config
 

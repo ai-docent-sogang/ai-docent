@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source = fs.readFileSync(new URL('../static/app.js', import.meta.url), 'utf8').replace(/^import .*;.*$/gm, '');
-function harness(liveAvailable = false) {
+function harness(liveAvailable = false, endResponse = null) {
+  const alerts=[];
   const elements = new Map();
   function element(id) {
     if (elements.has(id)) return elements.get(id);
@@ -28,23 +29,27 @@ function harness(liveAvailable = false) {
     start(){this.state='recording';}
     stop(){this.state='inactive';this.ondataavailable?.({data:new Blob(['audio'])});this.done=this.onstop?.();}
   }
-  const conversation={muted:false,stops:0,stopSpeaking(){this.stops++;},prime(){},close(){},
+  const conversation={muted:false,stops:0,stopSpeaking(){this.stops++;},prime(){},closed:false,close(){this.closed=true;},
     async open(){if(!liveAvailable)throw new Error('offline');handlers.onStatus({state:'listening',status:'Listening',label:'Listening'});},
     toggleMuted(){this.muted=!this.muted;handlers.onStatus({state:this.muted?'muted':'listening',status:'changed',label:'changed'});},
   };
-  const context={API_BASE:"",createArtworkImages:()=>({show(){},clear(){},setEnabled(){},setCandidates(){}}),console:{warn(){}},Blob,Map,Set,performance,
+  const context={console:{warn(){}},Blob,Map,Set,performance,
     document:{getElementById:element,querySelector:element,createElement:element,addEventListener(){}},
     window:{scrollTo(){},MediaRecorder:Recorder},MediaRecorder:Recorder,MediaStream:class {},
+    API_BASE:"", createArtworkImages:()=>({setEnabled(){},setCandidates(){},show(){},clear(){}}),
     navigator:{mediaDevices:{getUserMedia:async()=>stream}},
     startSession:async()=>({session_id:'session',reply:'hello'}),
     postTurn:async()=>{sent++;return {reply:'reply',artwork_id:'unknown'};},
     initAudio:async()=>{},speak(){},stopSpeaking(){},toWav16k:async()=>new Blob([new Uint8Array(9000)]),
     createLiveConversation:({handlers:h})=>{handlers=h;return conversation;},
     createVisitStore:()=>({load:()=>null,save(){},clear(){}}),createWakeLock:()=>({request(){},release(){}}),
-    FRAME_MAX_WIDTH:1100,fetch:async()=>({ok:true}),alert(m){throw new Error(m);},
+    FRAME_MAX_WIDTH:1100,fetch:async()=>{
+      if(endResponse instanceof Error)throw endResponse;
+      return endResponse || {ok:true};
+    },alert(m){alerts.push(m);},
   };
   vm.runInNewContext(source,context);
-  return {element,track,conversation,get recorder(){return recorder;},get sent(){return sent;},handlers:()=>handlers};
+  return {element,track,conversation,alerts,get recorder(){return recorder;},get sent(){return sent;},handlers:()=>handlers};
 }
 const h=harness();
 await h.element('onboarding-form').fire('submit');
@@ -81,3 +86,29 @@ assert.equal(l.conversation.muted,false,'stop button leaves microphone unchanged
 assert.equal(l.element('audio-status').textContent,'Narration stopped.');
 await h.element('stop-response').fire('click');
 console.log('PASS: stop button wiring in Live and fallback');
+
+for(const response of [{ok:false,status:403}, new TypeError('Failed to fetch'), {ok:true,status:200,headers:{get:()=> 'text/html'}}]) {
+  const ended=harness(true,response);
+  await ended.element('onboarding-form').fire('submit');
+  await ended.element('end-visit').fire('click');
+  assert.equal(ended.track.stopped,true);
+  assert.equal(ended.conversation.closed,true);
+  assert.equal(ended.element('start').disabled,false);
+  assert.equal(ended.element('experience-screen').hidden,true);
+  assert.equal(ended.element('welcome-screen').hidden,false);
+  assert.match(ended.alerts[0],/Server cleanup is not confirmed/);
+  if(response.status)assert.match(ended.alerts[0],new RegExp('HTTP '+response.status));
+}
+console.log('PASS: local media and Live stop even when server cleanup fails; HTTP/auth status is preserved');
+
+l.handlers().onPointingProgress(0.5);
+assert.equal(l.element('pointing-status').hidden,false);
+assert.equal(l.element('pointing-status').textContent,'Pointing 0.8 / 1.5 s');
+l.handlers().onPointingProgress(null);
+assert.equal(l.element('pointing-status').hidden,true);
+l.handlers().onPointingEngineState('error');
+assert.equal(l.element('retry-pointing').hidden,false);
+l.handlers().onPointingEngineState('ready');
+assert.equal(l.element('retry-pointing').hidden,true);
+assert.equal(l.element('pointing-status').hidden,true);
+console.log('PASS: only hold time shown during pointing; idle cleared; retry only on engine failure');

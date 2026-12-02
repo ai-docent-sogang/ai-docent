@@ -30,7 +30,7 @@ class ArtworkRecognizer:
             raise ValueError("The demo index must contain 11 approved works mapped to the service catalog")
         return index, mapping
 
-    def recognize(self, jpeg_bytes, client, model):
+    def recognize(self, jpeg_bytes, client, model, pointing=None):
         from PIL import Image, ImageOps
 
         try:
@@ -41,7 +41,10 @@ class ArtworkRecognizer:
         with image:
             box = locate_artwork(
                 client, model, image,
-                "the artwork indicated by the visible index fingertip, or the main artwork if no fingertip is visible",
+                ("only the artwork indicated by this index fingertip; return an empty box if ambiguous. "
+                 "Normalized original-image coordinates (0..1), not mirrored: " + str(pointing)
+                 if pointing is not None else
+                 "the artwork indicated by the visible index fingertip, or the main artwork if no fingertip is visible"),
             )
             if box is None:
                 return "unknown"
