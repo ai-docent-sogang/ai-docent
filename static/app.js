@@ -1,6 +1,8 @@
 // AIVY mobile UI. UI integration by FE2; retain FE1's v0 session, camera, audio and /api/turn contract.
 // Region/age selection is sent to the server as the profile in the first /ws/live message
 // (see startLive). The /api/turn fallback does not send it.
+import { createArtworkImages } from "./artwork_images.js";
+import { API_BASE } from "./config.js";
 import { postTurn, startSession } from "./api.js";
 import { initAudio, speak, stopSpeaking, toWav16k } from "./pre_live/audio.js";
 import { continueSavedVisit, createLiveConversation, createVisitStore, createWakeLock, FRAME_MAX_WIDTH } from "./live/live_conversation.js"; // FE1 Live 연결 (11/18)
@@ -8,6 +10,9 @@ import { continueSavedVisit, createLiveConversation, createVisitStore, createWak
 const $ = (id) => document.getElementById(id);
 const video = $("camera");
 const talkBtn = $("talk");
+const artworkImages = createArtworkImages({ preview: $("artwork-image-preview"), details: $("details-image-pair"), base: API_BASE });
+$("show-artwork-images").addEventListener("change", event => artworkImages.setEnabled(event.target.checked));
+$("include-image-candidates").addEventListener("change", event => artworkImages.setCandidates(event.target.checked));
 const regionLanguages = {
   "north-america": "English",
   "europe": "English", // European region includes multiple languages; English is a provisional default.
@@ -272,6 +277,7 @@ function recordArtwork(data) {
   currentComparison = data.comparison_id && entry.comparisons.has(data.comparison_id) ? data.comparison_id : "";
   $("recognized-title").textContent = entry.title;
   $("artwork-shortcut").hidden = false;
+  artworkImages.show(id, data.comparison_id || "");
 }
 function renderSummary() {
   $("count-artworks").textContent = String(viewedArtworks.size).padStart(2,"0");
@@ -481,6 +487,7 @@ $("end-visit").addEventListener("click",async()=>{
       if(!r.ok)throw new Error("Server returned "+r.status);
     }
     sessionId=null;recorder=null;chunks=[];lastReply="";currentArtwork="";currentComparison="";
+    artworkImages.clear();
     viewedArtworks.clear();$("log").replaceChildren();$("recognized-title").textContent="";
     $("artwork-shortcut").hidden=true;$("camera-empty").hidden=false;
     $("replay").disabled=true;talkBtn.disabled=true;$("start").disabled=false;

@@ -220,3 +220,10 @@
 | `/api/turn`에서 받는 필드 | `server/pre_live/turn.py`의 응답, `server/pre_live/docent_reply.py`의 `DocentReply`, `static/app.js`의 `sendTurn()` |
 | 운영 API의 집계 칸 | `server/visit_stats.py`, `server/admin.py`, `static/admin.js`, 이 문서 |
 | `/ws/live`의 메시지·설정 | `server/live/live.py`(주고받기), `server/live/live_conversation.py`(`artwork`·`comparison` 메시지), `server/live/live_config.py`(환경 변수), `static/live/live_conversation.js`(폰), `tests/live/test_live_session_lifetime.py`, 이 문서 |
+
+
+## FE2 실험 브랜치: 작품 이미지
+
+`GET /api/artwork-images`는 `artworks`(한국 작품 ID)와 `comparisons`(비교쌍 ID)를 키로 하는 이미지·출처 목록을 반환한다. `image_url`은 이 서버의 JPEG 경로이며 사용 보류 또는 후보 기본 미선택일 때 빈 문자열이다. `?include_candidates=true`로 Commons 대체 후보 3건을 포함한다. 기본 해외 12건, 후보 포함 15건이며 한국 작품은 11건이다.
+
+`GET /api/artwork-images/files/{domestic|foreign}/{ID}`는 목록에 등록된 이미지 한 장만 제공한다. 보류·알 수 없는 ID는 404이며 파일 경로를 입력받지 않는다. 이미지 수집·이용 조건 근거는 `experiments/fe2-artwork-images/`에 둔다. 이 API는 Gemini 및 Live 메시지와 독립적이다.

@@ -32,7 +32,7 @@ function harness(liveAvailable = false) {
     async open(){if(!liveAvailable)throw new Error('offline');handlers.onStatus({state:'listening',status:'Listening',label:'Listening'});},
     toggleMuted(){this.muted=!this.muted;handlers.onStatus({state:this.muted?'muted':'listening',status:'changed',label:'changed'});},
   };
-  const context={console:{warn(){}},Blob,Map,Set,performance,
+  const context={API_BASE:"",createArtworkImages:()=>({show(){},clear(){},setEnabled(){},setCandidates(){}}),console:{warn(){}},Blob,Map,Set,performance,
     document:{getElementById:element,querySelector:element,createElement:element,addEventListener(){}},
     window:{scrollTo(){},MediaRecorder:Recorder},MediaRecorder:Recorder,MediaStream:class {},
     navigator:{mediaDevices:{getUserMedia:async()=>stream}},

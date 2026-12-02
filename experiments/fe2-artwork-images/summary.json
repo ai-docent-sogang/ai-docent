@@ -1,0 +1,10 @@
+{
+  "baseline_commit": "8705e98d5334c4ba7de48d652df05c18896008d6",
+  "checked_at": "2026-11-30",
+  "comparisons_sha256": "0f60351b758a0b7fe887c331eeb68d113c08c095e2700466eb667d2a9b078fac",
+  "total": 21,
+  "ready": 12,
+  "commons_candidates": 3,
+  "link_only": 6,
+  "downloaded": 15
+}
