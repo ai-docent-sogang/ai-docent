@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {PointingPolicy} from '../static/pointing/controller.mjs';
+const hand=Array.from({length:21},()=>({x:.5,y:.7,z:0}));
+hand[0]={x:.5,y:.9};hand[5]={x:.4,y:.65};hand[6]={x:.4,y:.5};hand[7]={x:.4,y:.35};hand[8]={x:.4,y:.2};
+for(const b of [9,13,17]){hand[b]={x:.55,y:.65};hand[b+1]={x:.55,y:.5};hand[b+2]={x:.57,y:.6};hand[b+3]={x:.57,y:.7};}
+const messages=[];
+const p=new PointingPolicy({send:m=>messages.push(m),capture:()=>'/9g='});
+const run=(h,a,b)=>{for(let t=a;t<=b;t+=100)p.update(h,t,640,480);};
+run(hand,0,1400);
+assert.equal(messages.filter(m=>m.type==='pointing_capture').length,0);
+p.update(hand,1499,640,480);assert.equal(p.pending,false);
+p.update(hand,1500,640,480);assert.equal(p.pending,true);
+run(hand,1600,5000);assert.equal(messages.filter(m=>m.type==='pointing_capture').length,1);
+run(null,5100,8200);assert.equal(messages.some(m=>m.type==='auto_resume'),false,'wait for recognition');
+p.result({ok:false,message:'retry'});p.update(null,8300,640,480);
+assert.equal(messages.filter(m=>m.type==='auto_resume').length,1);
+p.resumed();assert.equal(p.locked,false);
+run(hand,8400,9900);assert.equal(messages.filter(m=>m.type==='pointing_capture').length,2);
+p.result({ok:true});
+run(null,10000,12000);p.update(hand,12100,640,480);
+run(null,12200,15100);assert.equal(messages.filter(m=>m.type==='auto_resume').length,1,'hand resets absence timer');
+p.update(null,15200,640,480);assert.equal(messages.filter(m=>m.type==='auto_resume').length,2);
+p.resumed();run(hand,15300,16000);p.pause();run(null,30000,32900);
+assert.equal(messages.filter(m=>m.type==='auto_resume').length,2,'hidden time excluded');
+p.update(null,33000,640,480);assert.equal(messages.filter(m=>m.type==='auto_resume').length,3);
+console.log('PASS: 1500ms, single capture, rearm, pending priority, consecutive 3s absence, hidden/gap exclusion');

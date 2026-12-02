@@ -60,7 +60,7 @@ class LiveConversation:
         # 느린 폰 전송이 Gemini 읽기를 막지 않게 소켓 중계가 이 큐를 따로 비운다.
         self.to_browser = asyncio.Queue()
         # 연결별 상태. 재연결 시 Gemini 세션만 바꾸고 현재 작품과 턴 정보를 유지한다.
-        self.state = {"session": None, "handle": saved["handle"] if saved else None, "turn_open": False,
+        self.state = {"pointing_locked": False, "pointing_pending": False, "pointing_artwork": "", "session": None, "handle": saved["handle"] if saved else None, "turn_open": False,
                  "heard": "", "said": "",
                  "artwork_id": artwork_id, "comparison_id": "",
                  # 폰이 마지막으로 무언가 보낸 시각(죽은 연결 판단, handsfree)
@@ -158,6 +158,11 @@ class LiveConversation:
         """Live의 함수 호출 하나에 돌려줄 결과를 만들고, 폰에 알릴 것이 있으면 줄에 넣는다."""
         args = call.args or {}
         if call.name == "report_current_artwork":
+            if self.state["pointing_locked"] and via != "pointing":
+                chosen = self.state["pointing_artwork"]
+                if not chosen:
+                    return {"artwork_id": UNKNOWN, "instruction": "Pointing selection is pending or uncertain. Ask the visitor to point again. Do not identify a painting yourself."}
+                args = {"artwork_id": chosen}
             artwork_id = str(args.get("artwork_id") or "")
             found = self.artworks.get(artwork_id)
             if found is None:
@@ -181,7 +186,7 @@ class LiveConversation:
             # 화면 표시 정보도 콘텐츠 목록에서 제공한다.
             self.to_browser.put_nowait(("text", {
                 "type": "artwork", "artwork_id": artwork_id, "artwork_title": found["title_en"],
-                "artist": found.get("artist", "")}))
+                "artist": found.get("artist", ""), "source": via}))
             return {
                 "artwork_id": artwork_id,
                 "artwork": (artwork_card(found) if live_config.LIVE_FACTS == "per_question"
@@ -195,6 +200,8 @@ class LiveConversation:
                 "comparison_ids": ranked_comparison_ids(
                     artwork_id, self.profile, used, self.verified_comparisons),
             }
+        if call.name == "report_comparison" and self.state["pointing_locked"] and not self.state["pointing_artwork"]:
+            return {"ok": False, "error": "Pointing selection is uncertain. Ask the visitor to point again."}
         if call.name == "report_comparison":
             self.state["comparison_called"] = True   # 이 턴은 받아쓰기로 비교를 찾지 않는다
             comparison_id = str(args.get("comparison_id") or "")
@@ -229,7 +236,8 @@ class LiveConversation:
             if call.name == "report_question":
                 self.state["grounded"] = True    # per_artwork: 사실은 이미 줬고, 보고가 질문의 표시다
                 return {"ok": True}
-            found = self.artworks.get(self.state["artwork_id"])
+            found = (None if self.state["pointing_locked"] and not self.state["pointing_artwork"]
+                     else self.artworks.get(self.state["artwork_id"]))
             if found is None:
                 # 작품이 아직 인식되지 않았다. 사실을 줄 수 없으므로 조회로 세지 않는다.
                 return {"ok": False, "error": "No artwork is identified yet. Do not answer about any "

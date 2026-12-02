@@ -35,6 +35,8 @@
 // 그래서 prime()을 따로 두었다. START EXPLORING 처리의 맨 앞에서 부른다(live_test.js와 같은 이유).
 // 카메라 사진과 음성은 보내기만 하고 저장하지 않는다(AGENTS.md).
 
+import { PointingPolicy, createPointingDetector } from "../pointing/controller.mjs";
+
 import { createPlayer } from "./live_player.js";
 
 export const FRAME_INTERVAL_MS = 3000;
@@ -299,7 +301,35 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
   let pingTimer = null;
   let everReady = false; // 이 대화에서 ready를 한 번이라도 받았는가(onReady/onReconnected 구분)
   let state = "connecting";
-  const stats = { audioChunksSent: 0, silenceChunksSent: 0, framesSent: 0, reconnectAttempts: 0 };
+  const stats = { audioChunksSent: 0, silenceChunksSent: 0, framesSent: 0, reconnectAttempts: 0, pointingFramesSent: 0, pointingResults: 0 };
+
+  const pointing = new PointingPolicy({send: sendJson, capture: captureFrame,
+    progress: value => handlers.onPointingProgress?.(value),
+    status: text => { handlers.onPointingStatus?.({text}); handlers.onStatus?.({state: muted ? 'muted' : 'pointing', status: text, label: 'Listening · tap to mute'}); }});
+  const detector = deps.pointingDetector || (video ? (deps.createPointingDetector || createPointingDetector)({video,
+    onHand: (...args) => {
+      if (!canSend()) return;
+      if (!pointing.pending && !pointing.gate.latched) handlers.onPointingStatus?.({text: args[0]
+        ? 'Pointing: hand detected. Straighten your index finger and fold the other fingers.'
+        : 'Pointing: ready. Show your whole hand and finger joints to the camera.'});
+      pointing.update(...args);
+    },
+    onState: (state, info) => {
+      handlers.onPointingEngineState?.(state);
+      const text = ({loading: 'Pointing: downloading verified hand files. Please wait.',
+        initializing: 'Pointing: preparing hand detection. Please wait.',
+        ready: 'Pointing: ready. Show your whole hand to the camera.',
+        recovering: `Pointing: retrying hand detection (${info?.attempt}/2). Please wait.`,
+        stopped: 'Pointing: stopped.', error: 'Pointing: hand detection unavailable. Tap Retry hand detection.'})[state];
+      if (text) handlers.onPointingStatus?.({text});
+    },
+    onError: (error, phase) => {
+      const detail = String(error?.message || '').replace(/https?:\/\/[^\s]+/g, '[asset URL]').slice(0, 220);
+      const text = 'Pointing: hand detection failed [' + (phase || 'model') + ': ' + (error?.name || 'Error') + ']. ' + detail + ' Tap Retry hand detection to retry.';
+      handlers.onPointingStatus?.({text});
+      handlers.onStatus?.({state: muted ? 'muted' : 'pointing_error', status: text, label: 'Listening · tap to mute'});
+    },
+  }) : null);
 
   function emit(next) {
     state = next;
@@ -312,7 +342,11 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
 
   function sendJson(obj) {
     if (!isOpen()) return false;
-    socket.send(JSON.stringify(obj));
+    try { socket.send(JSON.stringify(obj)); }
+    catch { return false; }
+    if (obj.type === 'pointing_capture') stats.pointingFramesSent++;
+    if (obj.type === 'frame') stats.framesSent++;
+    if (obj.type === 'pointing_capture' || obj.type === 'frame') handlers.onPointingDiagnostics?.({...stats});
     return true;
   }
 
@@ -330,11 +364,11 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
   }
 
   function sendFrame() {
-    if (!canSend()) return;
+    if (!canSend() || pointing.locked) return;
     const jpeg = captureFrame();
     if (!jpeg) return;
     sendJson({ type: "frame", jpeg });
-    stats.framesSent += 1;
+
   }
 
   function startFrames() {
@@ -348,6 +382,7 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
     const s = socket;
     socket = null;
     ready = false;
+    pointing.pause();
     if (!s) return;
     s.onopen = s.onmessage = s.onclose = s.onerror = null;
     try { s.close(code); } catch { /* 이미 닫힘 */ }
@@ -361,6 +396,8 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
   function stopAll(code) {
     closed = true;
     stopFrames();
+    detector?.stop();
+    pointing.pause();
     if (pingTimer !== null) timers.clearInterval(pingTimer);
     pingTimer = null;
     if (retryTimer !== null) timers.clearTimeout(retryTimer);
@@ -457,6 +494,8 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
             ready = true;
             linkDown = false;
             serverReconnecting = false;
+            pointing.resumed();
+            detector?.start();
             startFrames();
             if (pingTimer === null) pingTimer = timers.setInterval(sendPing, PING_INTERVAL_MS);
             emit(idleState());
@@ -486,10 +525,22 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
             break;
           // 칸 이름을 여기 적어 두지 않는다. 적어 두면 서버가 보내는 새 칸이 조용히 버려진다 —
           // 11/18에 서버가 보내기 시작한 artist·foreign_* 가 그렇게 사라져서 요약의 비교가 비었다.
+          case "pointing_result":
+            stats.pointingResults++;
+            handlers.onPointingDiagnostics?.({...stats});
+            pointing.result(data);
+            handlers.onPointingResult?.(data);
+            break;
+          case "auto_resumed":
+            pointing.resumed();
+            stopFrames(); startFrames();
+            break;
           case "artwork":
+            if (pointing.locked && data.source !== 'pointing') break;
             handlers.onArtwork?.(data);
             break;
           case "comparison":
+            if (pointing.locked && pointing.pending) break;
             handlers.onComparison?.(data);
             break;
           case "reconnecting":
@@ -530,6 +581,12 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
   }
 
   return {
+    retryPointing() {
+      if (!canSend()) return false;
+      if (detector?.restart) detector.restart();
+      else detector?.start();
+      return true;
+    },
     /** 사용자 동작 안에서, 첫 await 전에 부른다(아이폰 Safari). */
     prime() {
       player.start().catch(() => {}); // AudioContext 생성과 resume이 이 줄에서 동기로 시작된다.
@@ -590,6 +647,7 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
       if (closed) return;
       if (!visible) {
         hidden = true;
+        pointing.pause();
         if (!linkDown) emit("paused");
         return;
       }

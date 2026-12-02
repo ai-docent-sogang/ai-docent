@@ -725,3 +725,33 @@ console.log("live_conversation.js 검사 통과");
   t.conv.close();
 }
 console.log('PASS: stop narration, late chunks, next turn, mute and camera continuity');
+
+// Priority pointing is wired through the real Live send/receive path.
+{
+  let detect, stopped = false;
+  const t = setup({deps: {video: {}, createPointingDetector: ({onHand}) => {
+    detect = onHand; return {start() {}, stop() {stopped = true;}};
+  }}});
+  const ws = await openReady(t);
+  const hand = Array.from({length:21},()=>({x:.5,y:.7}));
+  hand[0]={x:.5,y:.9};hand[5]={x:.4,y:.65};hand[6]={x:.4,y:.5};hand[7]={x:.4,y:.35};hand[8]={x:.4,y:.2};
+  for(const b of [9,13,17]){hand[b]={x:.55,y:.65};hand[b+1]={x:.55,y:.5};hand[b+2]={x:.57,y:.6};hand[b+3]={x:.57,y:.7};}
+  for(let n=0;n<=1500;n+=100)detect(hand,n,640,480);
+  assert.equal(ws.json().filter(m=>m.type==='pointing_capture').length,1);
+  t.timers.tick(3000);
+  assert.equal(ws.json().filter(m=>m.type==='frame').length,0,'automatic frame is paused');
+  ws.serverSend({type:'artwork', artwork_id:'stale'});
+  assert.equal(t.events.artwork.length,0,'late automatic result ignored');
+  ws.serverSend({type:'artwork', artwork_id:'selected',source:'pointing'});
+  assert.equal(t.events.artwork[0].artwork_id,'selected');
+  for(let n=1600;n<=4700;n+=100)detect(null,n,640,480);
+  assert.equal(ws.json().filter(m=>m.type==='auto_resume').length,0,'wait for pointing result');
+  ws.serverSend({type:'pointing_result',ok:true,message:'selected'});
+  detect(null,4800,640,480);
+  assert.equal(ws.json().filter(m=>m.type==='auto_resume').length,1);
+  ws.serverSend({type:'auto_resumed'});
+  t.timers.tick(2999);assert.equal(ws.json().filter(m=>m.type==='frame').length,0);
+  t.timers.tick(1);assert.equal(ws.json().filter(m=>m.type==='frame').length,1);
+  t.conv.close();assert.equal(stopped,true);
+}
+console.log('PASS: Live pointing priority, stale result filtering, pending wait, automatic restart and detector cleanup');

@@ -1,0 +1,20 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIVY 연결 확인</title><h1>AIVY 연결 확인</h1>
+<p>카메라·마이크·Gemini 호출 없이 현재 HTTPS 인증과 관람 세션 생성만 검사합니다.</p>
+<button id="check" type="button">연결 검사</button><pre id="result" style="white-space:pre-wrap"></pre>
+<script type="module">
+document.getElementById('check').onclick=async()=>{
+ const result=document.getElementById('result');result.textContent='검사 중…';
+ try {
+  const response=await fetch('/api/session',{method:'POST',credentials:'same-origin',cache:'no-store'});
+  const type=response.headers.get('content-type')||'';
+  const info={status:response.status,redirected:response.redirected,responseHost:new URL(response.url).host,
+   responsePath:new URL(response.url).pathname,contentType:type};
+  if(type.includes('application/json')){
+   const data=await response.json();info.sessionCreated=typeof data.session_id==='string';
+   if(data.session_id) await fetch('/api/session/'+encodeURIComponent(data.session_id)+'/end',{method:'POST',credentials:'same-origin'});
+  }
+  result.textContent=JSON.stringify(info,null,2);
+ } catch(error){result.textContent=error.name+': '+error.message;}
+};
+</script></html>
