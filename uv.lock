@@ -20,6 +20,8 @@ dependencies = [
     { name = "python-multipart" },
     { name = "requests" },
     { name = "uvicorn" },
+    { name = "websockets", version = "16.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "websockets", version = "17.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
 
 [package.optional-dependencies]
@@ -47,6 +49,7 @@ requires-dist = [
     { name = "torch", marker = "extra == 'recognition'", specifier = ">=2.4" },
     { name = "transformers", marker = "extra == 'recognition'", specifier = ">=4.45" },
     { name = "uvicorn", specifier = ">=0.30" },
+    { name = "websockets", specifier = ">=16.1" },
 ]
 provides-extras = ["recognition"]
 

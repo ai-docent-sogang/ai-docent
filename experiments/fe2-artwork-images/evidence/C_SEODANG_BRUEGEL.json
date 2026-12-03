@@ -1,0 +1,97 @@
+{
+  "comparison_id": "C_SEODANG_BRUEGEL",
+  "checked_at": "2026-11-30",
+  "source_url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=url%7Cextmetadata%7Csize&iiurlwidth=1200&titles=File%3AChildren%27s+Games+%28Bruegel%29.jpg",
+  "title": "File:Children's Games (Bruegel).jpg",
+  "size": 255433754,
+  "width": 41519,
+  "height": 29944,
+  "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Children%27s_Games_%28Bruegel%29.jpg/1280px-Children%27s_Games_%28Bruegel%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "thumbwidth": 1200,
+  "thumbheight": 865,
+  "responsiveUrls": {
+    "2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Children%27s_Games_%28Bruegel%29.jpg/3840px-Children%27s_Games_%28Bruegel%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+  },
+  "thumbattribs": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Children%27s_Games_%28Bruegel%29.jpg/1280px-Children%27s_Games_%28Bruegel%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "decoding": "async",
+    "loading": "lazy",
+    "width": 1200,
+    "height": 865,
+    "srcset": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Children%27s_Games_%28Bruegel%29.jpg/3840px-Children%27s_Games_%28Bruegel%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail 2x"
+  },
+  "url": "https://upload.wikimedia.org/wikipedia/commons/0/01/Children%27s_Games_%28Bruegel%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Children%27s_Games_(Bruegel).jpg",
+  "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/76657640",
+  "extmetadata": {
+    "DateTime": {
+      "value": "2019-02-18 01:14:36",
+      "source": "mediawiki-metadata",
+      "hidden": ""
+    },
+    "ObjectName": {
+      "value": "Children's Games",
+      "source": "commons-desc-page"
+    },
+    "CommonsMetadataExtension": {
+      "value": 1.2,
+      "source": "extension",
+      "hidden": ""
+    },
+    "Categories": {
+      "value": "Children's Games by Pieter Bruegel the Elder|PD-old-100-expired|PD-Art (PD-old-auto-expired)|Artworks with Wikidata item|Artworks with known accession number|Large images|CC-PD-Mark|Artworks with accession number from Wikidata|Gigapixel images from the Inside Bruegel Project|Artworks digital representation of 2D work",
+      "source": "commons-categories",
+      "hidden": ""
+    },
+    "Assessments": {
+      "value": "",
+      "source": "commons-categories",
+      "hidden": ""
+    },
+    "Artist": {
+      "value": "<bdi><a href=\"https://en.wikipedia.org/wiki/en:Pieter_Bruegel_the_Elder\" class=\"extiw\" title=\"w:en:Pieter Bruegel the Elder\"><span title=\"Flemish painter (1526–1569)\">Pieter Bruegel the Elder</span></a></bdi>",
+      "source": "commons-desc-page"
+    },
+    "ImageDescription": {
+      "value": "Children's Games. Pieter Bruegel the Elder. 1560. Oil on panel. 118 cm × 161 cm (46 in × 63 in). Kunsthistorisches Museum, Vienna",
+      "source": "commons-desc-page"
+    },
+    "DateTimeOriginal": {
+      "value": "1 January 1560<div style=\"display: none;\">date QS:P571,+1560-01-01T00:00:00Z/11</div>",
+      "source": "commons-desc-page"
+    },
+    "Credit": {
+      "value": "<a rel=\"nofollow\" class=\"external free\" href=\"http://insidebruegel.net/\">http://insidebruegel.net/</a>",
+      "source": "commons-desc-page"
+    },
+    "LicenseShortName": {
+      "value": "Public domain",
+      "source": "commons-desc-page",
+      "hidden": ""
+    },
+    "UsageTerms": {
+      "value": "Public domain",
+      "source": "commons-desc-page"
+    },
+    "AttributionRequired": {
+      "value": "false",
+      "source": "commons-desc-page",
+      "hidden": ""
+    },
+    "Copyrighted": {
+      "value": "False",
+      "source": "commons-desc-page",
+      "hidden": ""
+    },
+    "Restrictions": {
+      "value": "",
+      "source": "commons-desc-page",
+      "hidden": ""
+    },
+    "License": {
+      "value": "pd",
+      "source": "commons-templates",
+      "hidden": ""
+    }
+  }
+}

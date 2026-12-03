@@ -1,0 +1,22 @@
+{
+  "comparison_id": "C_INWANG_SESSON",
+  "checked_at": "2026-11-30",
+  "source_url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/53230",
+  "objectID": 53230,
+  "isPublicDomain": true,
+  "primaryImage": "https://images.metmuseum.org/CRDImages/as/original/DP-12232-041.jpg",
+  "primaryImageSmall": "https://images.metmuseum.org/CRDImages/as/web-large/DP-12232-041.jpg",
+  "additionalImages": [
+    "https://images.metmuseum.org/CRDImages/as/original/DP-12232-040.jpg",
+    "https://images.metmuseum.org/CRDImages/as/original/SC-2015_300_54-001a.jpg",
+    "https://images.metmuseum.org/CRDImages/as/original/SC-2015_300_54-001b.jpg",
+    "https://images.metmuseum.org/CRDImages/as/original/SC-2015_300_54-002.jpg",
+    "https://images.metmuseum.org/CRDImages/as/original/SC-2015_300_54-003.jpg"
+  ],
+  "title": "Landscape with Rocky Precipice",
+  "artistDisplayName": "Sesson Shūkei",
+  "accessionNumber": "2015.300.54",
+  "creditLine": "Mary Griggs Burke Collection, Gift of the Mary and Jackson Burke Foundation, 2015",
+  "objectURL": "https://www.metmuseum.org/art/collection/search/53230",
+  "rightsAndReproduction": ""
+}

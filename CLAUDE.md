@@ -10,12 +10,13 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 공통
 - 누가 어떤 파일을 맡는지: `docs/역할_가이드.md` (각 파일 맨 위 주석에도 담당이 적혀 있다)
 - 서버와 앱이 주고받는 형식: `docs/api.md`. 이 형식을 바꾸려면 BE1과 FE1이 먼저 합의해야 한다.
 - 지금 어디까지 했는지: `docs/진행상황.md`
+- 팀이 정한 것: `docs/결정사항.md`. 결정을 새로 내리면 구현 브랜치와 상관없이 그날 이 파일에 한 줄 적는다.
 
 ## 실행과 확인
 
 - 설치: `uv sync` (사진 인식까지 쓰려면 `uv sync --extra recognition`)
 - 서버: `uv run uvicorn server.app:app --host 0.0.0.0 --port 8000`
-- 콘텐츠 CSV 검사 도구(`tools/check_content.py`)는 아직 구현되지 않았다. 생기기 전까지 CSV를 고친 뒤에는 서버를 다시 켜서 직접 확인한다.
+- 콘텐츠 CSV를 고친 뒤에는 검사 도구를 돌린다: `PYTHONPATH=. uv run python -m tools.check_content`. errors가 0이어야 한다(2026-11-24 기준 0 errors, 18 warnings). 그다음 서버를 다시 켜서 확인한다.
 - 프롬프트나 콘텐츠를 바꾼 뒤에는 서버를 다시 켜고, `data/eval/questions.csv`의 같은 질문 세트로 바꾸기 전과 후를 비교한다.
 
 ## Claude가 지킬 것
