@@ -971,6 +971,15 @@ check("화면 선택값 japan·60+가 visit_start에 그대로 남는다",
       [(r["region"], r["age_group"]) for r in rows if r["event"] == "visit_start"] == [("japan", "60+")],
       str(rows[:1]))
 
+for bad in (["japan"], "japan", 7):
+    rows, raw, _ = visit_log_run(
+        script=[[msg(said="Welcome."), msg(turn_complete=True)]], expect=2, linger=0.3,
+        first={"mode": "handsfree", "profile": bad},
+        **{"LIVE_VISIT_LOG": "team", "LIVE_VISIT_SOURCE_KIND": "team_rehearsal"})
+    check(f"profile이 dict가 아니어도({type(bad).__name__}) 연결이 열리고 지역·연령은 unset이다",
+          [(r["region"], r["age_group"]) for r in rows if r["event"] == "visit_start"] == [("unset", "unset")],
+          str(rows[:1]))
+
 print("29-1. 첫 소리까지: 말 끝 신호(END)의 순서가 어긋나도 1~9ms·음수를 남기지 않는다(11/24)")
 TEAM_LOG = {"LIVE_VISIT_LOG": "team", "LIVE_VISIT_SOURCE_KIND": "team_rehearsal"}
 
