@@ -168,7 +168,7 @@ async def live(ws: WebSocket):
     if vlog is None:
         vlog = visit_logs[sid] = visit_log.start(
             mode=mode, model=settings.LIVE_MODEL, voice=settings.LIVE_VOICE,
-            ui_lang=str(profile.get("language") or "en")[:16])
+            ui_lang=str(profile.get("language") or "en")[:16], profile=profile)
 
     # 다시 붙는 폰이면 저장해 둔 재개 핸들과 작품을 이어받는다.
     want_resume = first.get("resume") is True
@@ -339,7 +339,7 @@ async def live(ws: WebSocket):
             if activity is not None:
                 kind = getattr(activity, "voice_activity_type", None)
                 name = str(getattr(kind, "name", kind) or "")
-                if "END" in name.upper():
+                if "END" in name.upper() and state["first_audio_at"] is None:  # 답이 시작된 뒤의 END는 무시
                     state["speech_end_at"] = time.monotonic()
             if getattr(m, "usage_metadata", None) is not None:
                 # 누적 사용량 업데이트 중 마지막 값을 턴 종료 시 기록한다.

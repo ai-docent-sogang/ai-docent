@@ -101,17 +101,19 @@ class LiveConversation:
     def first_audio_ms(self):
         """질문 종료 추정 시각부터 첫 음성까지의 간격(ms). 측정 불가 시 -1.
 
-발화 종료 신호가 없으면 마지막 받아쓰기 시각을 사용한다. 이 값은 실제 대기 시간보다 짧다.
-받아쓰기가 늦게 도착해 간격이 300ms 미만이면 측정값을 버린다.
+발화 종료 신호(END)가 없으면 마지막 받아쓰기 시각을 사용한다. 이 값은 실제 대기 시간보다 짧다.
+답이 시작된 뒤에 온 END는 live.py가 기준으로 쓰지 않는다(11/24 기록의 0~9ms·음수 원인).
+기준이 무엇이든 간격이 300ms 미만이거나 음수면 측정값을 버린다.
 """
         audio_at = self.state["first_audio_at"]
         base = self.state["speech_end_at"] or self.state["heard_at"]
         if not base or not audio_at:
             return -1
         gap_ms = int((audio_at - base) * 1000)
-        # 받아쓰기를 기준으로 쓴 턴에서 간격이 비현실적으로 짧으면(받아쓰기가 답보다 늦게 온 것)
-        # 잴 수 없는 것으로 둔다. 실측에서 함수를 거치지 않는 턴도 1.2초 아래로 내려가지 않았다.
-        if self.state["speech_end_at"] is None and gap_ms < 300:
+        # 간격이 비현실적으로 짧으면(받아쓰기나 END가 답 직전·직후에 처리된 것) 잴 수 없는 것으로 둔다.
+        # 실측에서 함수를 거치지 않는 턴도 1.2초 아래로 내려가지 않았다. 11/24 기록의 300ms 미만
+        # 12개는 모두 END 기준 값이었다(docs/FE1/관람기록_설계.md).
+        if gap_ms < 300:
             return -1
         return gap_ms
 

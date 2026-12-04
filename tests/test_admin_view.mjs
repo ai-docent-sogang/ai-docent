@@ -129,4 +129,33 @@ assert.equal(admin.localDay(new Date(2026, 10, 20, 0, 30)), "2026-11-20", "로�
 assert.equal(admin.localDay(new Date(2026, 10, 20, 23, 59)), "2026-11-20");
 assert.equal(admin.localDay(new Date(2026, 0, 5, 9, 0)), "2026-01-05", "월·일은 0을 채운다");
 
+// 12. 관람객 구성: 지역별·연령별 합계만, 숨긴 칸은 <5, 0건 칸은 빼고, 이름표를 붙인다
+const withProfiles = {
+  visits: { total: 9 },
+  profiles: {
+    region: {
+      "north-america": { visits: 0, speech_turns: 0, questions: 0 },
+      japan: { visits: 6, speech_turns: 12, questions: 6 },
+      europe: { visits: null, speech_turns: null, questions: null, suppressed: true },
+      unset: { visits: 2, speech_turns: 0, questions: 0 },
+      unrecorded: { visits: 1, speech_turns: 3, questions: 1 },
+    },
+    age_group: { "60+": { visits: 6, speech_turns: 12, questions: 6 } },
+    small_cell: 5, note: "화면 선택값이다",
+  },
+};
+const regionRows = admin.profileRows(withProfiles, "region");
+assert.deepEqual(regionRows.map((r) => r.key), ["japan", "europe", "unset", "unrecorded"], "0건 칸은 뺀다");
+assert.deepEqual(regionRows[0], { key: "japan", name: "일본", visits: "6", questions: "6/12 (50%)", pct: 67 });
+assert.equal(regionRows[1].visits, "<5", "숨긴 칸은 <5");
+assert.equal(regionRows[1].questions, "<5");
+assert.equal(regionRows[1].pct, null, "숨긴 칸은 막대를 그리지 않는다");
+assert.equal(regionRows[2].name, "선택 없음");
+assert.equal(regionRows[2].questions, "N/A", "말한 턴이 0이면 N/A");
+assert.equal(regionRows[3].name, "기록 이전");
+assert.equal(admin.profileRows(withProfiles, "age_group")[0].name, "60+", "연령은 값 그대로 보인다");
+assert.deepEqual(admin.profileRows({ visits: { total: 0 } }, "region"), [], "profiles가 없어도 깨지지 않는다");
+assert.equal(admin.count(0), "0");
+assert.equal(admin.count(null), "<5");
+
 console.log("admin.js 검사 통과 (비율·N/A, 초 표기, 관심 분포 분모, 라벨 탭 재호출 없음, 쿼리·POST 본문)");

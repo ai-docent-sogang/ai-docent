@@ -24,6 +24,37 @@ export const QUALITY_NAMES = {
 };
 export const END_REASON_NAMES = { visit_ended: "정상 종료", expired: "방치로 만료" };
 
+/** 관람객 화면의 지역·연령 선택값 이름. 서버(visit_log.REGIONS·AGE_GROUPS)가 정한 값만 온다. */
+export const REGION_NAMES = {
+  "north-america": "북미", europe: "유럽", china: "중국", japan: "일본",
+  other: "그 밖", unset: "선택 없음", unrecorded: "기록 이전",
+};
+export const AGE_NAMES = { unset: "선택 없음", unrecorded: "기록 이전" };
+
+/** 숫자 칸. 실제 관람객 자료에서 서버가 숨긴 작은 칸(null)은 `<5`로 찍는다. */
+export function count(value) {
+  return value === null || value === undefined ? "<5" : String(value);
+}
+
+/**
+ * 관람객 구성 카드의 줄. 지역별·연령별 합계만 있고 교차표는 없다.
+ * 관람이 0건인 칸은 뺀다. 숨긴 칸은 막대 없이 `<5`로 보인다.
+ */
+export function profileRows(stats, field) {
+  const cells = ((stats.profiles || {})[field]) || {};
+  const names = field === "region" ? REGION_NAMES : AGE_NAMES;
+  const total = (stats.visits || {}).total || 0;
+  return Object.entries(cells)
+    .filter(([, c]) => c.visits !== 0)
+    .map(([key, c]) => ({
+      key,
+      name: names[key] || key,
+      visits: count(c.visits),
+      questions: c.suppressed ? "<5" : ratio(c.questions, c.speech_turns),
+      pct: c.suppressed ? null : percent(c.visits, total),
+    }));
+}
+
 /** 관람 흐름 카드에 보여 줄 최대 개수. 관람이 늘면 목록이 끝없이 길어지므로 앞쪽만 보이고 나머지는 개수로 알린다. */
 export const MAX_SEQUENCES = 6;
 export const MAX_TRANSITIONS = 10;
@@ -150,7 +181,8 @@ if (typeof document !== "undefined") {
     const t = stats.totals;
     $("stats").innerHTML =
       stat("관람", `${v.total}건`, `종료 기록 ${v.ended}건 · 없음 ${v.no_visit_end}건 · 길이 중앙값 ${seconds(v.duration_s.median) || "N/A"}`) +
-      stat("질문", `${t.questions}건`, `질문 비율 ${ratio(t.questions, t.speech_turns)} (조회한 턴 / 말한 턴)`) +
+      stat("작품 사실을 조회한 질문", `${t.questions}건`,
+           `말한 턴 중 ${ratio(t.questions, t.speech_turns)} · 조회 없이 답한 턴은 세지 않는다`) +
       stat("작품 미정 질문", `${t.questions_unassigned}건`, `인식 실패 ${t.artwork_unknown}건`) +
       stat("첫 소리까지", secondsLabel(f.median),
            `중앙값 · 느린 경우(p90) ${secondsLabel(f.p90)} · 못 잰 것 ${f.unmeasured}건`);
@@ -174,6 +206,19 @@ if (typeof document !== "undefined") {
         <td class="num${r.noSource ? " alert" : ""}">${r.noSource}</td>
         <td class="num">${r.comparisons}</td><td class="num">${r.tokens}</td></tr>`;
     }).join("");
+
+    const profileList = (field) => profileRows(stats, field).map((r) => `<div class="prow">
+        <span class="pname">${esc(r.name)}</span>
+        ${r.pct === null ? `<span class="muted xs">막대 없음</span>`
+          : `<div class="track"><div class="fill" style="width:${r.pct}%"></div></div>`}
+        <span class="xs">관람 ${esc(r.visits)}건 · 조회 질문/말한 턴 ${esc(r.questions)}</span></div>`).join("")
+      || `<p class="xs muted">기록 없음</p>`;
+    const small = (stats.profiles || {}).small_cell;
+    $("profiles").innerHTML = `<h2>관람객 구성 (화면 선택값)</h2>
+      <p class="sub">지역</p>${profileList("region")}
+      <p class="sub" style="margin-top:16px">연령</p>${profileList("age_group")}
+      <p class="details">${esc((stats.profiles || {}).note || "")}${
+        small ? ` · 실제 관람객 자료라 ${small}건 미만 칸은 &lt;5로 숨겼다` : ""} · 지역×연령 교차표는 만들지 않는다</p>`;
 
     const allSequences = stats.sequences || [];
     const sequences = allSequences.slice(0, MAX_SEQUENCES).map((s) =>
@@ -209,7 +254,7 @@ if (typeof document !== "undefined") {
     const names = labelNames(stats);
     const groups = stats.totals.groups || {};
     const total = stats.totals.questions;
-    $("groups-title").textContent = `질문 종류 (전체 ${total}건)`;
+    $("groups-title").textContent = `작품 사실을 조회한 질문의 종류 (전체 ${total}건)`;
     $("groupbar").innerHTML = Object.keys(GROUP_NAMES).map((key) =>
       `<div class="tone-${key}" style="width:${total ? ((groups[key] || 0) / total) * 100 : 0}%"></div>`).join("");
     $("groups").innerHTML = Object.keys(GROUP_NAMES).map((key) => {
