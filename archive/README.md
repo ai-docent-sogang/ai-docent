@@ -18,7 +18,7 @@ PYTHONPATH=. uv run python archive/tools/compare_modes.py --help
 
 ## 무엇을 옮겼나
 
-다섯 묶음이고, 각 묶음의 결론은 남아 있는 문서에 있습니다.
+여섯 묶음이고, 각 묶음의 결론은 남아 있는 문서에 있습니다.
 
 | 묶음 | 옮긴 것 | 결론이 있는 곳 |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ PYTHONPATH=. uv run python archive/tools/compare_modes.py --help
 | `/api/ask` 폐기(11/23) | `server/pre_live/ask.py`, `tests/pre_live/test_ask.mjs`, `data/eval/ask_latency.csv`, `docs/FE1/FE1_응답시간_측정.md` | [결정 사항](../docs/결정사항.md) 11/23. `static/api.js`의 `postAsk`는 지웠다(`git log -S postAsk`로 복원). 화면이 11/17부터 안 불렀고 입력원이던 브라우저 STT도 쓰지 않는다 |
 | 브라우저 STT 미사용(11/23) | `static/pre_live/stt.js`, `tests/pre_live/test_stt.mjs` | [결정 사항](../docs/결정사항.md) 11/23. 불러오는 곳이 없었고, 받아쓰기는 Gemini가 한다 |
 | 날짜가 지난 문서 | `docs/meeting/`의 11/11 회의록, 11/12 작업 안내, 11/16 관람 분석 요청 | 정한 것은 [결정 사항](../docs/결정사항.md)의 표가 이 문서들을 근거로 가리킵니다 |
+| 지난 설계 제안(12/4) | `docs/BE1_함수호출_설계.md`(11/18 BE1 Live 함수 호출 설계) | 제안한 `report_no_source`·`report_out_of_scope`는 만들지 않았고 11/19 결정(`lookup_facts`·`report_question`의 `outcome` 네 값)으로 대체됐다. `report_comparison`만 구현됐다(`server/live/live_config.py`). 코드·README·다른 문서가 이 파일을 가리키지 않는다. [결정 사항](../docs/결정사항.md) 11/19 |
 
 ## 옮긴 이유 (세 가지를 모두 만족한 것만)
 
@@ -47,6 +48,9 @@ PYTHONPATH=. uv run python archive/tools/compare_modes.py --help
 | `server/logs.py` | 비어 있는 자리입니다 | BE2 담당 자리로 정해 둔 파일입니다 |
 | `data/scenarios/`, `data/comparison_extended.csv`, `glasses/` | 서버가 읽지 않습니다 | FE3·FE2가 채우는 중인 자료입니다 |
 | `docs/meeting/안내_2026-11-19.md` | 지난 문서입니다 | 11/19 운영 페이지·질문 라벨 안내이고 그 브랜치(`dohyeok/ops-page`)가 아직 main에 없습니다 |
+| `docs/11-18_통합_인터페이스.md`, `docs/FE1/FE1_Live_검토.md` | 지난 문서입니다(12/4 archive 후보) | 코드 주석(`static/live/live_test.js`·`live_test.html`)이 가리킵니다. 주석을 담당자가 고친 뒤 옮깁니다 |
+| `docs/멘토_개요.md` | 11/24 멘토 전달용 스냅숏입니다(12/4 archive 후보) | [진행상황](../docs/진행상황.md) 11/24 기록이 가리킵니다 |
+| `docs/FE1/FE1_아이폰_시험.md` | 시험 절차 문서입니다 | README의 Live 시험대 안내와 다른 브랜치의 안드로이드 시험 문서가 가리킵니다 |
 
 **`ask.py`를 되돌릴 때.** `archive/tools/compare_modes.py`와 `archive/tools/live/probe_live_audio.py`는 `server.pre_live.ask`와 `server.prompts.ASK_INSTRUCTION`을 가져옵니다. 이 두 도구를 돌리려면 `ask.py`를 `server/pre_live/`로 되돌려야 합니다. `ASK_INSTRUCTION`은 `server/prompts.py`에 남겨 두었습니다(BE1 파일이라 지우지 않았고, 쓰는 곳은 이 두 도구뿐입니다).
 
