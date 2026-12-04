@@ -1,14 +1,16 @@
 # AI 도슨트 (AIVY)
 
-외국인 관람객이 국립중앙박물관 조선 회화 앞에서 폰 카메라로 그림을 비추고 영어로 물으면, 도슨트가 작품을 알아보고 관람객이 아는 외국 그림과 비교해 답하는 폰 웹앱입니다. 12/1 시연(서화실 촬영)을 준비하고 있습니다. 멘토 전달본은 `deliverables/`에 날짜별로 만듭니다(git 제외).
+외국인 관람객이 국립중앙박물관 조선 회화 앞에서 폰 카메라로 그림을 비추고 물으면, 도슨트가 작품을 알아보고 관람객이 아는 외국 그림과 비교해 답하는 폰 웹앱입니다. 최종 시연 영상 대본은 [시연 시나리오](docs/시연_시나리오.md)에 있습니다. 멘토 전달본은 `deliverables/`에 날짜별로 만듭니다(git 제외).
 
 계획 전체는 [개발계획서](docs/개발계획서.md), 팀원별 할 일은 [역할 가이드](docs/역할_가이드.md), 지금 어디까지 했는지는 [진행 상황](docs/진행상황.md), 서버와 앱이 주고받는 형식은 [API 약속](docs/api.md)에 있습니다.
 
-## 지금 상태 (2026-11-24 기준)
+[Windows 실행 방법 (PowerShell)](#windows에서-실행-powershell)
+
+## 지금 상태 (2026-12-03 기준)
 
 - **화면**: AIVY(FE2). 관람 시작 → 카메라로 그림 비추기 → 마이크를 켜고 말하거나 글로 질문 → 인식된 작품 상세 → My visit 요약 → 관람 종료.
-- **대화 방식**: Live 실시간 음성(`WS /ws/live`)이 본선입니다. 폰이 마이크 소리와 3초마다 사진을 보내고, 서버가 Gemini Live로 중계해 음성 답을 돌려줍니다. 연결이 실패하면 화면이 마이크 탭 녹음(한 번 눌러 말하고 다시 눌러 보내기)으로 돌아가 요청·응답 방식(`POST /api/turn`)을 씁니다. 주고받는 형식은 [API 약속](docs/api.md)에 있습니다.
-- **작품 인식**: Live 모델이 사진을 보고 작품을 고릅니다(`report_current_artwork`). 모르면 `unknown`입니다. `LIVE_RECOGNIZER_FALLBACK=on`이면 `unknown`일 때 기준 이미지 검색(`server/artwork_recognizer.py`, BE2)이 한 번 더 판단합니다(기본 off, `uv sync --extra recognition` 필요).
+- **대화 방식**: Live 실시간 음성(`WS /ws/live`)이 본선입니다. 폰이 마이크 소리와 3초마다 사진을 보내고, 서버가 Gemini Live로 중계해 음성 답을 돌려줍니다. 답은 질문 언어와 상관없이 한국어로 합니다(12/2 결정). 해설 중에 ■ Stop narration 버튼을 누르면 남은 음성을 버리고 바로 멈춥니다. 연결이 실패하면 화면이 마이크 탭 녹음(한 번 눌러 말하고 다시 눌러 보내기)으로 돌아가 요청·응답 방식(`POST /api/turn`)을 씁니다. 주고받는 형식은 [API 약속](docs/api.md)에 있습니다.
+- **작품 인식**: Live 모델이 사진을 보고 작품을 고릅니다(`report_current_artwork`). 모르면 `unknown`입니다. 작품을 알아보면 콘텐츠 DB의 첫 설명(`initial_description`)을 바로 들려줍니다(`LIVE_INTRO`, 기본 `as_written`). 손가락으로 그림을 가리키면 화면이 손 인식(MediaPipe, `static/pointing/`)으로 그 프레임과 좌표를 먼저 보내고, 서버가 기준 이미지 검색(DINOv2, `server/live/pointing.py`)으로 고른 작품을 Live에 알려 줍니다. 가리키기 인식에도 `uv sync --extra recognition`이 필요합니다. `LIVE_RECOGNIZER_FALLBACK=on`이면 `unknown`일 때 기준 이미지 검색(`server/artwork_recognizer.py`, BE2)이 한 번 더 판단합니다(기본 off, `uv sync --extra recognition` 필요).
 - **개인화**: 첫 인사에서 출신 국가와 익숙한 미술을 묻고, 화면에서 고른 지역·연령은 Live 첫 메시지의 `profile`로 서버에 갑니다. 비교 작품 순서가 이 프로필로 정해집니다. `/api/turn` 안전망 경로는 화면 선택값을 보내지 않습니다.
 - **저장하지 않는 것**: 녹음, 카메라 사진, 세션. 세션은 서버 메모리에만 있다가 서버를 끄면 사라집니다.
 
@@ -127,10 +129,50 @@ cp .env.example .env
 uv run python -m server.gemini_client --list-models
 ```
 
-Live 시험대를 쓰려면 WebSocket 패키지를 함께 설치합니다.
+Live에 필요한 WebSocket 패키지는 `uv sync`로 함께 설치됩니다.
 
-```bash
-uv sync --extra live
+## Windows에서 실행 (PowerShell)
+
+1. Git과 uv가 없다면 PowerShell에서 설치합니다. 설치 후 PowerShell을 다시 엽니다. [uv 설치 문서](https://docs.astral.sh/uv/getting-started/installation/#winget)
+
+   ```powershell
+   winget install --id Git.Git -e
+   winget install --id astral-sh.uv -e
+   ```
+
+2. 저장소를 받고 의존성을 설치합니다. 이미 받은 경우 `README.md`와 `pyproject.toml`이 있는 폴더에서 `uv sync`부터 실행합니다.
+
+   ```powershell
+   git clone https://github.com/ai-docent-sogang/ai-docent.git
+   Set-Location ai-docent
+   uv sync
+   ```
+
+3. `.env`를 열어 `GEMINI_API_KEY`를 입력하고 저장합니다. 키는 Google AI Studio에서 발급받으며 `.env`는 커밋하지 않습니다.
+
+   ```powershell
+   if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+   notepad .env
+   ```
+
+   아래 명령으로 계정에서 쓸 수 있는 모델을 확인하고, 오디오·이미지 입력을 지원하는 모델 ID를 `.env`의 `GEMINI_MODEL`에 적습니다. `LIVE_MODEL`은 팀에서 사용 중인 Live 음성 모델 ID로 설정합니다.
+
+   ```powershell
+   uv run python -m server.gemini_client --list-models
+   ```
+
+4. 서버를 시작합니다.
+
+   ```powershell
+   uv run uvicorn server.app:app --host 127.0.0.1 --port 8000
+   ```
+
+   같은 PC의 Edge나 Chrome에서 `http://localhost:8000`을 엽니다. 이 명령은 같은 PC에서만 접속됩니다. 폰으로 시험하려면 HTTPS 주소가 필요하므로 아래 [실행](#실행)의 Cloudflare 터널을 씁니다(Windows 설치: `winget install --id Cloudflare.cloudflared -e`). 관람을 시작하고 카메라·마이크 권한을 허용합니다. 운영 화면은 `http://localhost:8000/admin`에서 확인할 수 있습니다. 서버를 종료하려면 PowerShell에서 `Ctrl+C`를 누릅니다.
+
+Windows에서 콘텐츠 CSV를 검사할 때도 저장소 최상위 폴더에서 실행합니다.
+
+```powershell
+uv run python -m tools.check_content
 ```
 
 ## 실행
