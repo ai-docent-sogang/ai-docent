@@ -343,6 +343,35 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"기록 파일에 {text!r}가 없다", text not in raw)
 
 
+print("\n8-2. ui_lang: 응답 언어 설정값도 정해진 값만 남긴다")
+check("ko·en은 그대로(대소문자·공백 무시)",
+      [visit_log.ui_lang_field(v) for v in ("ko", " EN ")] == ["ko", "en"])
+check("목록 밖 글자·빈 값·글자가 아닌 값은 unset",
+      [visit_log.ui_lang_field(v) for v in ("Seoul Mapo 12", "fr", "", None, ["ko"], 3)] == ["unset"] * 6)
+with tempfile.TemporaryDirectory() as tmp:
+    env(LIVE_VISIT_LOG="team", LIVE_VISIT_DIR=tmp)
+    clock, _ = fake_clock()
+    # live.py는 profile.language를 16자로 잘라 넘긴다. 폰이 아무 글자나 보내도 기록에 남지 않아야 한다.
+    visit_log.start(mode="handsfree", model="m", voice="Kore", clock=clock,
+                    ui_lang="Seoul Mapo 12"[:16], profile={"language": "Seoul Mapo 12"}).end()
+    visit_log.start(mode="handsfree", model="m", voice="Kore", clock=clock, ui_lang="ko").end()
+    starts = [r for r in lines(tmp) if r["event"] == "visit_start"]
+    raw = "".join(p.read_text(encoding="utf-8") for p in Path(tmp).glob("visits-*.jsonl"))
+    check("목록 밖 ui_lang은 unset으로 남는다", starts[0]["ui_lang"] == "unset", str(starts[0]))
+    check("ko는 그대로 남는다", starts[1]["ui_lang"] == "ko", str(starts[1]))
+    check("기록 파일에 'Seoul'·'Mapo'가 없다", "Seoul" not in raw and "Mapo" not in raw)
+    log = visit_log.VisitLog(Path(tmp), "team_rehearsal", clock=clock)
+    try:
+        log.event("visit_start", ui_lang="Seoul")
+    except visit_log.FieldNotAllowed:
+        check("visit_start에 목록 밖 ui_lang을 직접 넣으면 거부한다", True)
+    else:
+        check("visit_start에 목록 밖 ui_lang을 직접 넣으면 거부한다", False)
+check("profile이 dict가 아니어도(리스트·문자열·None·숫자) 예외 없이 unset·unset",
+      all(visit_log.profile_fields(v) == {"region": "unset", "age_group": "unset"}
+          for v in (["japan"], "japan", None, 3)))
+
+
 print("\n9. 설계 문서와 코드가 같은 사건을 말한다")
 design = (Path(__file__).resolve().parent.parent / "docs/FE1/관람기록_설계.md").read_text(encoding="utf-8")
 for kind in visit_log.ALLOWED:

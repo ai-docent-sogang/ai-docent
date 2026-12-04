@@ -43,6 +43,9 @@ REGION_ALIASES = {
     "usa": "north-america", "united states": "north-america", "america": "north-america",
     "canada": "north-america",
 }
+# 응답 언어 설정값. 폰(static/app.js)은 12/2 한국어 고정 뒤 늘 "ko"를 보내고, 그 전 기록과
+# language가 빠졌을 때의 기본값(live.py)은 "en"이다. 그 밖의 글자는 남기지 않고 unset으로 둔다.
+UI_LANGS = ("ko", "en", "unset")
 # 연령 별칭. child·adult는 10년 구간을 정할 수 없어 unset으로 둔다.
 AGE_ALIASES = {"teen": "10-19", "senior": "60+"}
 
@@ -78,6 +81,8 @@ def _check(kind: str, fields: dict) -> dict:
     if kind == "quality" and fields.get("issue") not in QUALITY_ISSUES:
         raise FieldNotAllowed(f"quality.issue는 {QUALITY_ISSUES} 중 하나여야 한다: {fields.get('issue')!r}")
     if kind == "visit_start":
+        if "ui_lang" in fields and fields["ui_lang"] not in UI_LANGS:
+            raise FieldNotAllowed(f"visit_start.ui_lang은 {UI_LANGS} 중 하나여야 한다")
         # 지역·연령은 profile_fields()를 거친 값만 받는다. 여기서 걸리면 부르는 쪽 버그다.
         if "region" in fields and fields["region"] not in REGIONS:
             raise FieldNotAllowed(f"visit_start.region은 {REGIONS} 중 하나여야 한다")
@@ -121,6 +126,12 @@ def profile_fields(profile) -> dict[str, str]:
     if age not in AGE_GROUPS:
         age = "unset"
     return {"region": region, "age_group": age}
+
+
+def ui_lang_field(value) -> str:
+    """응답 언어 설정값을 UI_LANGS 중 하나로 바꾼다. 목록 밖 글자는 남기지 않는다."""
+    value = value.strip().lower() if isinstance(value, str) else ""
+    return value if value in UI_LANGS else "unset"
 
 
 def _env(name: str, default: str = "") -> str:
@@ -284,7 +295,7 @@ def start(*, mode: str, model: str, voice: str, ui_lang: str = "en", profile=Non
         return NullLog()
     log = VisitLog(folder, _source_kind(log_mode), clock=clock)
     log.event("visit_start", start_bucket=start_bucket(clock()), season_id=_env("LIVE_VISIT_SEASON"),
-              gallery=_env("LIVE_VISIT_GALLERY"), ui_lang=ui_lang, mode=mode, model=model, voice=voice,
+              gallery=_env("LIVE_VISIT_GALLERY"), ui_lang=ui_lang_field(ui_lang), mode=mode, model=model, voice=voice,
               **profile_fields(profile))
     return log
 

@@ -312,6 +312,54 @@ with tempfile.TemporaryDirectory() as tmp:
     check("숨김 기준이 응답에 적힌다", pr["small_cell"] == 5)
 
 
+print("\n14. 보완 숨김: 숨긴 칸이 하나뿐이면 0이 아닌 다음으로 작은 칸도 숨긴다")
+
+
+def visitor_start(vid, region, age):
+    return row(vid, 0.0, "visit_start", source_kind="visitor", start_bucket="2026-11-19T10:00",
+               season_id="", gallery="", ui_lang="ko", mode="handsfree", model="m", voice="Kore",
+               region=region, age_group=age)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    # 지역: japan 9, china 6, europe 2 → 작은 칸 europe 하나 → china도 숨긴다.
+    # 연령: 60+ 17 하나뿐 → 숨길 칸이 없다.
+    lines = []
+    for n, region in enumerate(["japan"] * 9 + ["china"] * 6 + ["europe"] * 2):
+        lines += [visitor_start(f"c{n}", region, "60+"),
+                  {**question(f"c{n}", 10.0, "A", "fact"), "source_kind": "visitor"}]
+    write(tmp, "20261119", lines)
+    out = visit_stats.collect("2026-11-19", "2026-11-19", "visitor", folder=Path(tmp))
+    pr = out["profiles"]
+    hidden = [k for k, c in pr["region"].items() if c.get("suppressed")]
+    check("작은 칸 하나(europe)와 다음으로 작은 칸(china)을 함께 숨긴다",
+          hidden == ["europe", "china"] or sorted(hidden) == ["china", "europe"], str(hidden))
+    check("보완으로 숨긴 칸도 말한 턴·질문 수를 함께 숨긴다",
+          pr["region"]["china"] == {"visits": None, "speech_turns": None, "questions": None,
+                                    "suppressed": True}, str(pr["region"]["china"]))
+    check("숨기지 않은 칸은 그대로", pr["region"]["japan"]["visits"] == 9)
+    check("보이는 칸과 총계로 숨긴 칸 하나의 값을 알아낼 수 없다(숨긴 칸이 둘 이상)",
+          len(hidden) >= 2, str(hidden))
+    check("작은 칸이 없으면 보완 숨김도 없다",
+          not any(c.get("suppressed") for c in pr["age_group"].values()), str(pr["age_group"]["60+"]))
+
+with tempfile.TemporaryDirectory() as tmp:
+    # 지역: japan 7, europe 3, china 0 → 0인 칸은 보완 대상이 아니다. japan을 숨긴다.
+    lines = []
+    for n, region in enumerate(["japan"] * 7 + ["europe"] * 3):
+        lines.append(visitor_start(f"d{n}", region, "20-29"))
+    write(tmp, "20261119", lines)
+    pr = visit_stats.collect("2026-11-19", "2026-11-19", "visitor", folder=Path(tmp))["profiles"]
+    check("0건 칸은 보완 숨김으로 고르지 않는다",
+          pr["region"]["china"]["visits"] == 0 and pr["region"]["japan"].get("suppressed") is True,
+          str(pr["region"]))
+
+with tempfile.TemporaryDirectory() as tmp:
+    out = profile_visits(tmp, "team_rehearsal")
+    check("팀 자료에는 보완 숨김도 없다",
+          not any(c.get("suppressed") for f in ("region", "age_group") for c in out["profiles"][f].values()))
+
+
 print(f"\n관람 집계 시험: 통과 {PASS}건, 실패 {FAIL}건")
 if FAIL:
     sys.exit(1)

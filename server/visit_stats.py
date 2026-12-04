@@ -161,9 +161,15 @@ def profiles(visits: dict[str, list[dict]], source_kind: str = "") -> dict:
             cell["speech_turns"] += len(turns)
             cell["questions"] += sum(r.get("grounded") is True for r in turns)
         if source_kind == "visitor":
-            for cell in cells.values():
-                if 0 < cell["visits"] < SMALL_CELL:
-                    cell.update(visits=None, speech_turns=None, questions=None, suppressed=True)
+            small = [k for k, c in cells.items() if 0 < c["visits"] < SMALL_CELL]
+            if len(small) == 1:
+                # 숨긴 칸이 하나뿐이면 관람 총계에서 나머지를 빼서 알아낼 수 있다.
+                # 0이 아닌 다음으로 작은 칸 하나를 더 숨긴다(보완 숨김).
+                rest = sorted((c["visits"], k) for k, c in cells.items()
+                              if c["visits"] > 0 and k not in small)
+                small += [rest[0][1]] if rest else []
+            for key in small:
+                cells[key].update(visits=None, speech_turns=None, questions=None, suppressed=True)
         out[field] = cells
     out["small_cell"] = SMALL_CELL if source_kind == "visitor" else None
     out["note"] = PROFILE_NOTE

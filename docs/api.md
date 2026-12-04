@@ -194,7 +194,7 @@
 | `transitions`, `sequences` | 목록 | 작품 간 전환과 관람 순서 |
 | `first_audio_ms` | 객체 | 중앙값·p90·재지 못한 수. **관람객이 기다린 시간보다 약 1초 작습니다** |
 | `quality`, `end_reasons` | 객체 | 끼어들기·재연결 등과 종료 이유 |
-| `profiles` | 객체 | 12/4 추가. `region`·`age_group` 각각 값별 `{visits, speech_turns, questions}`. 값은 `server/visit_log.py`의 `REGIONS`·`AGE_GROUPS`와 `unrecorded`(칸이 생기기 전 기록)뿐입니다. **지역×연령 교차표는 없습니다.** `source_kind=visitor`이면 관람 1~4건 칸의 세 숫자가 `null`이고 `suppressed: true`가 붙습니다(`small_cell`: 5, 그 밖의 자료는 `null`). `note`: 화면 선택값이며 기본값을 바꾸지 않은 관람도 포함 |
+| `profiles` | 객체 | 12/4 추가. `region`·`age_group` 각각 값별 `{visits, speech_turns, questions}`. 값은 `server/visit_log.py`의 `REGIONS`·`AGE_GROUPS`와 `unrecorded`(칸이 생기기 전 기록)뿐입니다. **지역×연령 교차표는 없습니다.** `source_kind=visitor`이면 관람 1~4건 칸(숨긴 칸이 하나뿐이면 다음으로 작은 칸도)의 세 숫자가 `null`이고 `suppressed: true`가 붙습니다(`small_cell`: 5, 그 밖의 자료는 `null`). `note`: 화면 선택값이며 기본값을 바꾸지 않은 관람도 포함 |
 | `warnings` | 목록 | 집계에서 뺀 기록과 이유 |
 
 **비율을 서버가 계산하지 않습니다.** 분자와 분모를 함께 돌려주고 `a/b (p%)` 표기와 분모 0일 때의 `N/A`는 화면이 맡습니다.
