@@ -34,7 +34,7 @@ ai-docent-team/  (저장소 최상위)
 │   ├── api.md             서버와 앱이 주고받는 형식 (BE1·FE1)
 │   ├── 11-18_통합_인터페이스.md   11/18 전달본에서 각자 내보내는 형식
 │   ├── meeting/           지금 유효한 작업 안내(11/19). 지난 회의록·안내·요청은 archive/docs/meeting/
-│   └── FE1/               FE1 측정·검토 기록 (음성, 응답 시간, Live, 아이폰 시험, 관람 분석과 모의 데이터)
+│   └── FE1/               FE1 측정·검토 기록 (음성, 응답 시간, Live, 아이폰·안드로이드 시험, 관람 분석과 모의 데이터)
 ├── server/      Python 서버
 │   ├── app.py            라우터 연결, 세션 시작·끝(/api/session), 첫 화면 (BE1)
 │   ├── live/             [Live] 중계와 지시문
@@ -207,7 +207,7 @@ uv run uvicorn server.app:app --host 0.0.0.0 --port 8443 --ssl-keyfile certs/key
 - 운영 화면을 채워 보는 가짜 기록 생성기는 `tools/make_mock_visits.py`(사용법은 파일 머리 주석)입니다. 화면에 "가짜 자료"가 표시됩니다.
 - 집계 방법과 API 형식은 [API 약속](docs/api.md)의 운영 절에 있습니다.
 
-**Live 시험대**: 운영 서버와 별개로 포트 8013에 띄웁니다. 터널도 8013으로 걸고 아이폰에서 `/live`를 엽니다. 시험 절차는 [아이폰 시험](docs/FE1/FE1_아이폰_시험.md)에 있습니다.
+**Live 시험대**: 운영 서버와 별개로 포트 8013에 띄웁니다. 터널도 8013으로 걸고 아이폰에서 `/live`를 엽니다. 시험 절차는 [아이폰 시험](docs/FE1/FE1_아이폰_시험.md)에 있습니다. 안드로이드 Chrome에서 운영 화면(`/`)을 시험할 때는 [안드로이드 시험](docs/FE1/FE1_안드로이드_시험.md) 표를 채웁니다.
 
 ```bash
 PYTHONPATH=. uv run uvicorn --app-dir tools/live live_relay_spike:app --port 8013
