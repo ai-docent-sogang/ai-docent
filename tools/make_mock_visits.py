@@ -34,7 +34,10 @@ def make(out, visits, seed):
 
     rng = random.Random(seed)
     for _ in range(visits):
-        log = visit_log.start(mode="handsfree", model="gemini-3.8-live", voice="Kore")
+        # 화면 선택값(지역·연령 구간)도 난수로 고른다. 운영 화면의 관람객 구성 카드를 채운다.
+        profile = {"country": rng.choice(visit_log.REGIONS[:4] + ("",)),
+                   "age_group": rng.choice(visit_log.AGE_GROUPS)}
+        log = visit_log.start(mode="handsfree", model="gemini-3.8-live", voice="Kore", profile=profile)
         path = rng.sample(ARTWORKS, rng.randint(1, 4))
         if rng.random() < 0.3:
             path.append(path[0])

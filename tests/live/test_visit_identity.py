@@ -37,9 +37,9 @@ def check(name, ok, detail=""):
         print(f"  실패 · {name}" + (f" — {detail}" if detail else ""))
 
 
-def attach(client, session_id, resume):
+def attach(client, session_id, resume, profile=None):
     """폰이 한 번 붙었다 끊기는 것을 흉내낸다. Gemini 연결은 실패해도 된다."""
-    first = {"mode": "handsfree", "session_id": session_id, "profile": {"country": "france"}}
+    first = {"mode": "handsfree", "session_id": session_id, "profile": profile or {"country": "france"}}
     if resume:
         first["resume"] = True
     try:
@@ -65,13 +65,15 @@ with tempfile.TemporaryDirectory() as tmp:
         with TestClient(server_app) as client:
             session_id = client.post("/api/session", json={"profile": {}}).json()["session_id"]
             attach(client, session_id, resume=False)
-            attach(client, session_id, resume=True)
+            attach(client, session_id, resume=True, profile={"country": "japan", "age_group": "60+"})
             attach(client, session_id, resume=True)
         rows = lines(tmp)
         starts = [r for r in rows if r["event"] == "visit_start"]
         ids = {r["visit_id"] for r in rows}
         check("visit_start가 한 번만 남는다", len(starts) == 1, f"{len(starts)}번")
         check("visit_id가 하나다", len(ids) == 1, f"{len(ids)}개")
+        check("다른 profile로 다시 붙어도 지역·연령은 첫 연결 값 그대로다",
+              [(r["region"], r["age_group"]) for r in starts] == [("europe", "unset")], str(starts))
         check("관람이 아직 끝나지 않았으므로 visit_end가 없다",
               sum(1 for r in rows if r["event"] == "visit_end") == 0,
               str(sum(1 for r in rows if r['event'] == 'visit_end')))

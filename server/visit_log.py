@@ -1,7 +1,9 @@
 """Live 관람 이벤트의 JSONL 기록 (담당 FE1, `docs/FE1/관람기록_설계.md`).
 
 기록은 기본적으로 꺼져 있다. `LIVE_VISIT_LOG=visitor`는 박물관 협의 후 사용한다.
-음성·프레임·대화 원문·서버 세션 ID·국적·연령대·IP·기기 정보는 저장하지 않는다.
+음성·프레임·대화 원문·서버 세션 ID·국가 이름·IP·기기 정보는 저장하지 않는다.
+관람객이 화면에서 고른 지역·연령 구간은 정해진 값(`REGIONS`, `AGE_GROUPS`)으로만 남긴다.
+목록 밖 글자는 `other`나 `unset`으로 바꾸고 원문을 남기지 않는다(12/04 결정).
 절대 시각은 관람 시작 시각을 10분 단위로 기록한다.
 
 `logs/visits-YYYYMMDD.jsonl`은 Git에서 제외한다. 기록을 시작할 때
@@ -30,9 +32,27 @@ START_BUCKET_MINUTES = 10   # 시각을 범주화해 재식별 가능성을 줄�
 DURATION_BUCKET_S = 10
 MAX_TEXT = 64               # 받아쓰기가 실수로 섞이는 것을 줄인다.
 
+# 관람객 화면(static/index.html)의 선택값. live_context.REGION_NAMES·AGE_GROUPS의 키와 같아야 한다
+# (tests/test_visit_log.py가 묶는다). live_context를 가져오면 콘텐츠·프롬프트까지 딸려 와서 상수로 둔다.
+REGIONS = ("north-america", "europe", "china", "japan", "other", "unset")
+AGE_GROUPS = ("10-19", "20-29", "30-39", "40-49", "50-59", "60+", "unset")
+# API(docs/api.md)가 받는 국가 이름을 화면의 지역 4개로 접는다. 접을 곳이 없는 이름은 other.
+REGION_ALIASES = {
+    "france": "europe", "germany": "europe", "netherlands": "europe", "belgium": "europe",
+    "italy": "europe", "spain": "europe", "uk": "europe", "united kingdom": "europe",
+    "usa": "north-america", "united states": "north-america", "america": "north-america",
+    "canada": "north-america",
+}
+# 응답 언어 설정값. 폰(static/app.js)은 12/2 한국어 고정 뒤 늘 "ko"를 보내고, 그 전 기록과
+# language가 빠졌을 때의 기본값(live.py)은 "en"이다. 그 밖의 글자는 남기지 않고 unset으로 둔다.
+UI_LANGS = ("ko", "en", "unset")
+# 연령 별칭. child·adult는 10년 구간을 정할 수 없어 unset으로 둔다.
+AGE_ALIASES = {"teen": "10-19", "senior": "60+"}
+
 # 이벤트별 허용 필드는 설계 문서의 수집 항목과 일치시킨다.
 ALLOWED: dict[str, set[str]] = {
-    "visit_start": {"start_bucket", "season_id", "gallery", "ui_lang", "mode", "model", "voice"},
+    "visit_start": {"start_bucket", "season_id", "gallery", "ui_lang", "mode", "model", "voice",
+                    "region", "age_group"},
     "artwork_identified": {"artwork_id", "via"},
     "artwork_unknown": {"via"},
     "question": {"artwork_id", "channel", "label", "outcome", "grounded", "first_audio_ms"},
@@ -60,6 +80,14 @@ def _check(kind: str, fields: dict) -> dict:
         raise FieldNotAllowed(f"{kind}에 없는 칸: {sorted(extra)} (설계: docs/FE1/관람기록_설계.md)")
     if kind == "quality" and fields.get("issue") not in QUALITY_ISSUES:
         raise FieldNotAllowed(f"quality.issue는 {QUALITY_ISSUES} 중 하나여야 한다: {fields.get('issue')!r}")
+    if kind == "visit_start":
+        if "ui_lang" in fields and fields["ui_lang"] not in UI_LANGS:
+            raise FieldNotAllowed(f"visit_start.ui_lang은 {UI_LANGS} 중 하나여야 한다")
+        # 지역·연령은 profile_fields()를 거친 값만 받는다. 여기서 걸리면 부르는 쪽 버그다.
+        if "region" in fields and fields["region"] not in REGIONS:
+            raise FieldNotAllowed(f"visit_start.region은 {REGIONS} 중 하나여야 한다")
+        if "age_group" in fields and fields["age_group"] not in AGE_GROUPS:
+            raise FieldNotAllowed(f"visit_start.age_group은 {AGE_GROUPS} 중 하나여야 한다")
     if kind == "question":
         # 라벨·결과는 server/question_labels.py의 목록만 받는다. Live가 보낸 값은 그 파일의
         # normalize_label·normalize_outcome을 지나므로, 여기서 걸리면 부르는 쪽 버그다.
@@ -76,6 +104,34 @@ def _check(kind: str, fields: dict) -> dict:
                 if isinstance(v, str) and len(v) > MAX_TEXT:
                     raise FieldNotAllowed(f"{kind}.{name}.{k}가 {MAX_TEXT}자를 넘는다")
     return fields
+
+
+def profile_fields(profile) -> dict[str, str]:
+    """폰이 보낸 profile을 기록할 지역·연령 구간으로 바꾼다. 목록 밖 글자는 남기지 않는다.
+
+    지역은 `region`을 먼저, 없으면 `country`를 본다(웹앱은 지역 값을 country로 보낸다).
+    빈 값은 unset, 목록에도 별칭에도 없는 지역은 other, 연령은 unset이다.
+    """
+    profile = profile if isinstance(profile, dict) else {}
+    raw_region = profile.get("region") or profile.get("country") or ""
+    raw_age = profile.get("age_group") or profile.get("age") or ""
+    region = str(raw_region).strip().lower() if isinstance(raw_region, str) else "?"
+    age = str(raw_age).strip().lower() if isinstance(raw_age, str) else ""
+    region = REGION_ALIASES.get(region, region)
+    if not region:
+        region = "unset"
+    elif region not in REGIONS:
+        region = "other"
+    age = AGE_ALIASES.get(age, age)
+    if age not in AGE_GROUPS:
+        age = "unset"
+    return {"region": region, "age_group": age}
+
+
+def ui_lang_field(value) -> str:
+    """응답 언어 설정값을 UI_LANGS 중 하나로 바꾼다. 목록 밖 글자는 남기지 않는다."""
+    value = value.strip().lower() if isinstance(value, str) else ""
+    return value if value in UI_LANGS else "unset"
 
 
 def _env(name: str, default: str = "") -> str:
@@ -221,8 +277,10 @@ class VisitLog:
                 self._warned = True
 
 
-def start(*, mode: str, model: str, voice: str, ui_lang: str = "en", clock=time.time):
-    """관람 기록을 시작한다. 기록을 사용할 수 없으면 `NullLog`를 반환한다."""
+def start(*, mode: str, model: str, voice: str, ui_lang: str = "en", profile=None, clock=time.time):
+    """관람 기록을 시작한다. 기록을 사용할 수 없으면 `NullLog`를 반환한다.
+
+    profile: 폰이 첫 연결에 보낸 값. 지역·연령 구간만 profile_fields()로 골라 남긴다."""
     log_mode = _mode()
     if log_mode == "off":
         return NullLog()
@@ -237,7 +295,8 @@ def start(*, mode: str, model: str, voice: str, ui_lang: str = "en", clock=time.
         return NullLog()
     log = VisitLog(folder, _source_kind(log_mode), clock=clock)
     log.event("visit_start", start_bucket=start_bucket(clock()), season_id=_env("LIVE_VISIT_SEASON"),
-              gallery=_env("LIVE_VISIT_GALLERY"), ui_lang=ui_lang, mode=mode, model=model, voice=voice)
+              gallery=_env("LIVE_VISIT_GALLERY"), ui_lang=ui_lang_field(ui_lang), mode=mode, model=model, voice=voice,
+              **profile_fields(profile))
     return log
 
 
@@ -246,7 +305,8 @@ if __name__ == "__main__":
 
     with tempfile.TemporaryDirectory() as tmp:
         os.environ.update(LIVE_VISIT_LOG="team", LIVE_VISIT_SOURCE_KIND="mock", LIVE_VISIT_DIR=tmp)
-        log = start(mode="handsfree", model="gemini-3.8-live", voice="Kore")
+        log = start(mode="handsfree", model="gemini-3.8-live", voice="Kore",
+                    profile={"country": "japan", "age_group": "60+"})
         log.event("artwork_identified", artwork_id="KHD_SSIREUM", via="function")
         log.event("question", artwork_id="KHD_SSIREUM", channel="voice", label="fact", outcome="answered",
                   first_audio_ms=1659)

@@ -50,8 +50,10 @@ CLOSED_1008 = APIError(1008, {"error": {"code": 1008, "message": "Session closed
 
 # ── Gemini 자리에 놓는 가짜 ───────────────────────────────────────────────
 def msg(*, handle=None, resumable=None, go_away=None, audio=None, said=None,
-        heard=None, turn_complete=False, interrupted=False, calls=None, usage=None):
-    """중계가 보는 모양만 맞춘 서버 메시지 한 개. calls는 [(이름, 인자), ...] 함수 호출."""
+        heard=None, turn_complete=False, interrupted=False, calls=None, usage=None, voice=None):
+    """중계가 보는 모양만 맞춘 서버 메시지 한 개. calls는 [(이름, 인자), ...] 함수 호출.
+
+    voice: 발화 신호 이름(예: "ACTIVITY_END"). Gemini의 voice_activity.voice_activity_type 자리다."""
     content = None
     if audio or said or heard or turn_complete or interrupted:
         content = SimpleNamespace(
@@ -72,6 +74,7 @@ def msg(*, handle=None, resumable=None, go_away=None, audio=None, said=None,
             SimpleNamespace(id=f"call-{i}", name=name, args=args) for i, (name, args) in enumerate(calls)
         ]) if calls else None,
         usage_metadata=usage,
+        voice_activity=SimpleNamespace(voice_activity_type=SimpleNamespace(name=voice)) if voice else None,
     )
 
 
@@ -867,8 +870,10 @@ class FakeUsage:
         self.response_tokens_details = ()
 
 
-def visit_log_run(**envs):
-    """환경 변수를 주고 handsfree 한 관람을 돌린 뒤, 남은 기록 줄과 파일 원문을 돌려준다."""
+def visit_log_run(script=None, first=None, expect=9, linger=0.4, **envs):
+    """환경 변수를 주고 handsfree 한 관람을 돌린 뒤, 남은 기록 줄과 파일 원문을 돌려준다.
+
+    script: 가짜 Gemini 대본(연결 하나의 턴 목록). 없으면 아래 기본 대본. first: 폰의 첫 메시지."""
     folder = tempfile.mkdtemp()
     saved = {k: os.environ.get(k) for k in
              ("LIVE_VISIT_LOG", "LIVE_VISIT_DIR", "LIVE_VISIT_SOURCE_KIND", "LIVE_VISIT_SEASON",
@@ -878,7 +883,7 @@ def visit_log_run(**envs):
         if key not in envs and key != "LIVE_VISIT_DIR":
             os.environ.pop(key, None)
     try:
-        run([[
+        run([script] if script is not None else [[
             # 인사 턴. 아직 작품을 모른다 — 이 턴의 usage에는 작품 ID가 빈 값이어야 한다.
             [msg(said="Welcome to the gallery."), msg(usage=FakeUsage(2053)), msg(turn_complete=True)],
             [msg(calls=[("report_current_artwork", {"artwork_id": ARTWORK})])],
@@ -889,7 +894,7 @@ def visit_log_run(**envs):
             [msg(heard="Who painted this and when?"), msg(audio=b"\x01"),
              msg(said="Kim Hong-do painted it in the late eighteenth century."),
              msg(usage=FakeUsage(2522)), msg(interrupted=True), msg(turn_complete=True)],
-        ]], expect=9, first=HANDSFREE, linger=0.4)
+        ]], expect=expect, first=first or HANDSFREE, linger=linger)
     finally:
         for key, value in saved.items():
             if value is None:
@@ -931,6 +936,8 @@ check("사실을 조회한 턴은 grounded=True로 남는다",
       question is not None and question.get("grounded") is True, str(question))
 check("첫 음성까지 걸린 시간을 잰다(못 재면 -1)",
       question is not None and isinstance(question["first_audio_ms"], int), str(question))
+check("폰이 보낸 지역·연령은 정해진 값으로만 남는다(France→europe, adult→unset)",
+      (rows[0].get("region"), rows[0].get("age_group")) == ("europe", "unset"), str(rows[0]))
 check("시즌·전시실이 들어간다",
       rows[0]["season_id"] == "2026-가을" and rows[0]["gallery"] == "서화실", str(rows[0]))
 check("연결 직후 인사는 질문으로 세지 않는다",
@@ -955,6 +962,55 @@ check("벽시계 시각은 visit_start의 10분 버킷 하나뿐이다",
       and all(len(r["start_bucket"]) == 16 and r["start_bucket"].endswith("0")
               for r in rows if "start_bucket" in r), str(rows[0].get("start_bucket")))
 check("모든 줄이 설계에 있는 사건이다", set(kinds) <= set(visit_log.ALLOWED), str(set(kinds)))
+
+rows, raw, _ = visit_log_run(
+    script=[[msg(said="Welcome."), msg(turn_complete=True)]], expect=2, linger=0.3,
+    first={"mode": "handsfree", "profile": {"country": "japan", "age_group": "60+", "language": "ko"}},
+    **{"LIVE_VISIT_LOG": "team", "LIVE_VISIT_SOURCE_KIND": "team_rehearsal"})
+check("화면 선택값 japan·60+가 visit_start에 그대로 남는다",
+      [(r["region"], r["age_group"]) for r in rows if r["event"] == "visit_start"] == [("japan", "60+")],
+      str(rows[:1]))
+
+for bad in (["japan"], "japan", 7):
+    rows, raw, _ = visit_log_run(
+        script=[[msg(said="Welcome."), msg(turn_complete=True)]], expect=2, linger=0.3,
+        first={"mode": "handsfree", "profile": bad},
+        **{"LIVE_VISIT_LOG": "team", "LIVE_VISIT_SOURCE_KIND": "team_rehearsal"})
+    check(f"profile이 dict가 아니어도({type(bad).__name__}) 연결이 열리고 지역·연령은 unset이다",
+          [(r["region"], r["age_group"]) for r in rows if r["event"] == "visit_start"] == [("unset", "unset")],
+          str(rows[:1]))
+
+print("29-1. 첫 소리까지: 말 끝 신호(END)의 순서가 어긋나도 1~9ms·음수를 남기지 않는다(11/24)")
+TEAM_LOG = {"LIVE_VISIT_LOG": "team", "LIVE_VISIT_SOURCE_KIND": "team_rehearsal"}
+
+
+def audio_ms_of(script):
+    rows, _, _ = visit_log_run(script=script, expect=3, linger=0.8, **TEAM_LOG)
+    return [r["first_audio_ms"] for r in rows if r["event"] == "question"]
+
+
+# ① 정상 END 뒤 0.4초 만에 답이 나왔는데, 답이 시작된 뒤에 END가 한 번 더 왔다(끼어들기·잡음).
+#    고치기 전에는 늦은 END가 기준을 덮어써 0ms 안팎(또는 음수)이 남았다.
+got_ms = audio_ms_of([
+    [msg(heard="Q"), msg(voice="ACTIVITY_END")],
+    Delay(0.4, [msg(audio=b"\x01"), msg(voice="ACTIVITY_END"), msg(said="A."), msg(turn_complete=True)]),
+])
+check("답이 시작된 뒤의 END는 기준을 덮어쓰지 않는다(첫 END 기준 약 400ms)",
+      len(got_ms) == 1 and 300 <= got_ms[0] < 2000, str(got_ms))
+# ② END가 첫 소리 바로 앞(몇 ms)에 처리됐다. 실제 대기 시간이 아니므로 잴 수 없는 것으로 둔다.
+got_ms = audio_ms_of([
+    [msg(heard="Q")],
+    Delay(0.4, [msg(voice="ACTIVITY_END"), msg(audio=b"\x01"), msg(said="A."), msg(turn_complete=True)]),
+])
+check("END와 첫 소리가 300ms 안으로 붙으면 -1(잴 수 없음)로 남긴다",
+      got_ms == [-1], str(got_ms))
+# ③ END가 오지 않은 턴은 지금처럼 마지막 받아쓰기 기준으로 잰다.
+got_ms = audio_ms_of([
+    [msg(heard="Q")],
+    Delay(0.4, [msg(audio=b"\x01"), msg(said="A."), msg(turn_complete=True)]),
+])
+check("END가 없으면 받아쓰기 기준으로 잰다(약 400ms)",
+      len(got_ms) == 1 and 300 <= got_ms[0] < 2000, str(got_ms))
 
 print("31. 주입한 비교 목록이 함수 선언·응답·화면·관람 기억에 함께 반영된다")
 original_comparisons = relay.comparisons
