@@ -1,6 +1,6 @@
 # 관람 분석 측정 계획
 
-담당: FE1 김도혁. 개정일: 2026-11-15. 상태: 인터뷰 결정 반영, 실측 수집 기능은 미구현.
+담당: FE1 김도혁. 개정일: 2026-11-15. 상태: 인터뷰 결정 반영. 실측 수집 기능은 이 개정일에는 없었고, 지금은 `server/visit_log.py`로 들어와 있다(기본 꺼짐, `.env`의 `LIVE_VISIT_LOG`로 켠다. 12/4 코드 확인).
 
 목표는 카메라 인식 기록으로 작품별 체류·관람 순서·재방문과 그 과정의 질문을 파악하는 것이다. 담당자가 어느 작품의 이용 양상과 해설을 추가 점검할지 판단하도록 돕는다. 콘텐츠 공백 진단은 보조 목적이다.
 
@@ -128,7 +128,7 @@
 
 체류를 세려면 작품이 계속 인식되는 기록이 필요하다. BE2의 반복 인식을 기다리는 대신 Live에 프레임을 직접 넣는 경로를 측정했다. Live는 초당 한 장까지 JPEG을 받고(권장 768px), 음성으로 답하면서 함수 호출도 할 수 있다([Live 도구 문서](https://ai.google.dev/gemini-api/docs/live-tools), [영상 입력 문서](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/live-api/send-audio-video-streams), 확인 2026-11-17).
 
-도구: `tools/live_frame_recognition.py`. 후보 11점의 ID와 영문 제목을 시스템 지시문에 넣고 `report_current_artwork` 함수로 답을 받았다. 모델 `gemini-3.8-live`, google-genai 2.34.0, 응답 AUDIO. 기록은 `data/eval/live_frame_recognition_2026-11-17.json`, 사진 출처는 `data/eval/live_frame_answers_2026-11-17.csv`.
+도구: `tools/live/live_frame_recognition.py`(11/23 폴더 정리로 옮김). 후보 11점의 ID와 영문 제목을 시스템 지시문에 넣고 `report_current_artwork` 함수로 답을 받았다. 모델 `gemini-3.8-live`, google-genai 2.34.0, 응답 AUDIO. 기록은 `data/eval/live_frame_recognition_2026-11-17.json`, 사진 출처는 `data/eval/live_frame_answers_2026-11-17.csv`.
 
 | 조건 | Top-1 | 비고 |
 | --- | --- | --- |
@@ -172,9 +172,9 @@
 2026-11-15 작업 트리 확인 기준이다.
 
 - `static/app.js`의 onRecordingStop·글 입력은 질문 시 captureFrame 한 장을 보낸다. 결과 사이의 시간을 연속 체류로 세면 안 된다.
-- `server/recognition.py`는 후보 검색 모듈이며 서버 미연결 상태라고 명시한다. 반복 관측 결과 경로가 추가로 필요하다.
+- `server/recognition.py`는 후보 검색 모듈이다. 이 개정일에는 서버에 연결되지 않았고, 12/2 PR #43부터 가리키기 경로(`server/live/pointing.py` → `server/artwork_recognizer.py`)가 쓴다. 반복 관측 결과 경로가 추가로 필요하다.
 - `server/session.py`는 현재 작품·처음 본 작품 목록·최근 대화를 메모리에 둔다. 순서 있는 체류·재방문과 지속 인식 판정 연계는 추가 작업이다.
-- `static/live_test.js`의 작품 선택은 시험용 입력이다. 카메라 인식 실측으로 취급하지 않는다.
+- `static/live/live_test.js`의 작품 선택은 시험용 입력이다. 카메라 인식 실측으로 취급하지 않는다.
 - `server/logs.py`는 아직 구현되지 않은 자리다. 응답 지연·서비스 오류는 BE2, 체류·관람 집계는 FE1로 경계를 맞춘다.
 
 | 합의 대상 | 필요한 계약 |

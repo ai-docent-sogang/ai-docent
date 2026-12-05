@@ -3,7 +3,7 @@
 폰 웹앱(`static/api.js`)·글라스 앱과 서버(`server/app.py`)가 주고받는 형식입니다. 이 문서가 기준이며, **바꿀 때는 이 문서를 먼저 고치고 BE1과 FE1이 함께 리뷰**합니다. 한쪽만 바꾸면 다른 쪽이 고장 납니다.
 
 - 담당: BE1(서버), FE1(웹앱). 글라스 앱(FE2)도 이 형식을 따릅니다.
-- 기준일: 2026-11-23. `/ws/live`와 운영 API는 11/23 코드 기준이고, 나머지 `/api/*` 절은 11/03 v0 기준에 11/23 수정을 더했습니다
+- 기준일: 2026-11-23. `/ws/live`와 운영 API는 11/23 코드 기준이고, 나머지 `/api/*` 절은 11/03 v0 기준에 11/23 수정을 더했습니다. 12/4에 `/ws/live`의 가리키기 메시지·`LIVE_INTRO`·응답 언어와 작품 이미지 API를 코드에 맞춰 더했습니다(PR #39·#40·#43, 12/2 한국어 고정). 운영 API 절은 이때 보지 않았습니다
 - 정상 응답은 JSON입니다. 서버가 미리 정한 오류는 HTTP 상태 코드와 `{"detail": "설명"}`으로 오고, 예상하지 못한 오류(예: Gemini 호출 실패)는 500과 `Internal Server Error` 글자로 옵니다.
 
 ## 지금 쓰는 API 한눈에 (2026-11-23)
@@ -17,6 +17,7 @@
 | `GET /`, `GET /static/*` | 관람객 폰 | 웹앱 화면과 스크립트 |
 | `GET /admin`, `GET /api/admin/*`, `POST /api/admin/artworks/{id}/on_view` | 운영자 | 운영 페이지, 집계, 작품 켜기/끄기 |
 | `GET /live`, `GET /live/status` | 개발자 | Live 시험 페이지, 연결 상태 확인 |
+| `GET /api/artwork-images`, `GET /api/artwork-images/files/*` | 폰 웹앱(`static/artwork_images.js`) | 작품·비교 작품 이미지와 크레딧 표시(아래 "작품 이미지" 절) |
 
 `POST /api/ask`는 11/23에 폐기했습니다. 화면이 부르지 않았고, 입력원이던 브라우저 STT도 쓰지 않기로 했습니다.
 
@@ -29,7 +30,7 @@
 | 필드 | 형식 | 설명 |
 | --- | --- | --- |
 | `session_id` | 문자열 | 이후 요청에 그대로 넣는 관람 ID |
-| `reply` | 문자열 | 도슨트의 첫 인사(영어). 웹앱은 이 문장을 읽어 줍니다 |
+| `reply` | 문자열 | 도슨트의 첫 인사(영어). 웹앱은 이 문장을 읽어 줍니다. Live 응답은 12/2부터 한국어지만 이 인사와 `/api/turn`은 아직 영어입니다(`server/prompts.py` `GREETING`·`SYSTEM_INSTRUCTION`) |
 
 ## POST `/api/turn` — 대화 한 번
 
@@ -74,7 +75,7 @@
 
 | 모드 | 누가 쓰나 | 특징 |
 | --- | --- | --- |
-| `handsfree` | 폰 웹앱 | 마이크 소리를 계속 보내고 사진을 3초마다 보냅니다. 말의 시작과 끝은 모델이 자동으로 감지하고, 작품도 모델이 사진을 보고 고릅니다 |
+| `handsfree` | 폰 웹앱 | 마이크 소리를 계속 보내고 사진을 3초마다 보냅니다. 말의 시작과 끝은 모델이 자동으로 감지합니다. 작품은 관람객이 손가락으로 가리키면 가리키기 인식이 정하고, 가리키지 않으면 모델이 사진을 보고 고릅니다 |
 | `push` | `/live` 시험 페이지 | 버튼을 누르는 동안만 소리를 보냅니다. 작품은 첫 메시지로 정해집니다. 사진·글 메시지는 받지 않습니다 |
 
 ### 순서
@@ -91,7 +92,7 @@
 | --- | --- | --- | --- |
 | `mode` | handsfree면 예 | `"handsfree"` 또는 `"push"` | 없거나 다른 값이면 push로 봅니다 |
 | `session_id` | 아니오 | 문자열 | `/api/session`에서 받은 값. 없거나 서버를 다시 켜서 사라졌으면 새로 만들고 `ready`에 담아 돌려줍니다 |
-| `profile` | 아니오 | 객체 | `language`(`en`·`ko`·`zh`·`ja`), `region` 또는 `country`(`north-america`·`europe`·`china`·`japan` 또는 국가 이름), `age_group` 또는 `age`(`10-19`·`20-29`…`60+` 또는 `child`·`teen`·`adult`·`senior`). 연결할 때 한 번만 넣고 도중에 바꾸지 않습니다 |
+| `profile` | 아니오 | 객체 | `language`(`en`·`ko`·`zh`·`ja`. 웹앱은 `ko`만 보내고, 서버는 이 값과 상관없이 한국어로 답합니다), `region` 또는 `country`(`north-america`·`europe`·`china`·`japan` 또는 국가 이름), `age_group` 또는 `age`(`10-19`·`20-29`…`60+` 또는 `child`·`teen`·`adult`·`senior`). 연결할 때 한 번만 넣고 도중에 바꾸지 않습니다 |
 | `resume` | 아니오 | `true` | 같은 관람에 이어 붙일 때. 아래 "끊기거나 바뀔 때" 참고 |
 | `artwork_id` | push면 예 | 문자열 | push에서 모르는 작품이면 `{"type":"error","message":"unknown artwork"}`를 보내고 닫습니다. handsfree에서는 있으면 그 작품으로 시작하고, 없거나 꺼진 작품이면 무시합니다 |
 
@@ -104,6 +105,9 @@
 | 글로 묻기 | `{"type":"text","text":"..."}` | handsfree |
 | 살아 있다는 신호 | `{"type":"ping"}`. 웹앱은 5초마다 보냅니다. 서버는 받기만 하고 Gemini로 넘기지 않습니다 | handsfree |
 | 말 시작 · 말 끝 | `{"type":"speech_start"}`, `{"type":"speech_end"}` (버튼 누름·뗌) | push |
+| 가리키기 시작 | `{"type":"pointing_start"}`. 폰이 손가락 가리키기를 처음 잡았을 때. 서버는 이때부터 일반 사진을 Live에 넘기지 않습니다 | handsfree |
+| 가리킨 사진 | `{"type":"pointing_capture","jpeg":"<base64 JPEG>","point":{"x","y"},"direction":{"from":{"x","y"},"to":{"x","y"}}}`. 좌표는 사진 기준 0~1. 손가락을 1.5초 멈추면 보냅니다. 결과가 오기 전에는 다시 보내지 않습니다 | handsfree |
+| 자동 탐색으로 돌아가기 | `{"type":"auto_resume"}`. 손이 3초 동안 안 보이면 보냅니다. 인식이 진행 중이면 끝난 뒤에 적용됩니다 | handsfree |
 
 ### 서버 → 폰
 
@@ -115,7 +119,9 @@
 | 답변 자막 | `{"type":"said","text"}` 조각 | 이어 붙여 답으로 표시 |
 | 끼어들기 | `{"type":"interrupted"}` | 재생 중인 소리를 바로 멈춤 |
 | 턴 끝 | `{"type":"turn_complete"}`. **모델이 함수를 부른 직후에는 말 없는 `turn_complete`가 먼저 오고, 답변(`said`·음성)은 그 뒤에 옵니다.** 질문 하나에 두 번 올 수 있습니다 | 한 번 받았다고 질문이 끝났다고 보지 않음. 답변 자막이 나온 뒤의 `turn_complete`를 한 턴의 끝으로 봄 |
-| 작품 인식 | `{"type":"artwork","artwork_id","artwork_title","artist"}` | 화면의 작품 표시를 바꿈. 새 칸이 더해져도 버리지 말고 그대로 넘깁니다 |
+| 작품 인식 | `{"type":"artwork","artwork_id","artwork_title","artist","source"}`. `source`는 `function`(모델이 사진을 보고 보고), `pointing`(가리키기 인식), `recognizer`(`LIVE_RECOGNIZER_FALLBACK=on`의 보조 인식) | 화면의 작품 표시를 바꿈. 새 칸이 더해져도 버리지 말고 그대로 넘깁니다 |
+| 가리키기 결과 | `{"type":"pointing_result","ok","artwork_id","elapsed_ms","message"}`. 못 알아보면 `ok:false`, `artwork_id:"unknown"`. 사진이 잘못됐거나 인식기를 못 쓰면 `ok`와 `message`만 옵니다 | 상태 표시. 실패면 다시 가리키라고 안내 |
+| 자동 탐색 재개 | `{"type":"auto_resumed"}` | 가리키기 잠금을 풀고 3초 사진 전송을 다시 시작 |
 | 비교 작품 | `{"type":"comparison","comparison_id","artwork_id","source","foreign_title","foreign_artist","foreign_collection","foreign_url"}`. `source`는 `function`(모델이 함수로 보고) 또는 `transcript`(함수 없이 말한 비교를 자막에서 찾음) | 요약 화면용 비교 기록 |
 | 재연결 중 | `{"type":"reconnecting"}`. `kept_conversation`(참·거짓)이 함께 오기도 합니다 | 입력을 잠그고 "잠시만요" 안내 |
 | 다시 붙음 | `{"type":"reconnected","model","mode","voice","session_id","kept_conversation"}` | 잠금 해제. `kept_conversation`이 거짓이면 앞 대화가 이어지지 않았으니 안내를 바꿈 |
@@ -134,7 +140,9 @@
 
 ### 서버 안에서 일어나는 일 (폰에는 안 보입니다)
 
-- **작품 인식은 모델이 합니다.** 모델이 3초마다 오는 사진을 보고 `report_current_artwork(artwork_id)`를 부릅니다. 값은 켜져 있는 작품 ID와 `unknown`이고, 이 함수가 인식의 전부입니다. 별도의 탐지·검색 모듈을 거치지 않습니다.
+- **작품 인식은 두 갈래입니다.** ① 가리키기(12/2 PR #43): `pointing_capture`를 받으면 서버가 Gemini(`GEMINI_MODEL`)로 가리킨 그림의 영역을 찾고, 잘라 낸 이미지를 DINOv2 색인(시연 11점, `data/incoming/exhibit_11/reference/index_demo.npz`)과 비교합니다. 점수가 0.60(강세황 작품은 0.85)보다 낮으면 `unknown`입니다(`server/live/pointing.py`, `server/artwork_recognizer.py`). 결과는 Live에 "이 결과를 그대로 쓰라"는 글로 넘기고, 가리키기 잠금 동안 모델이 부르는 `report_current_artwork`는 가리키기 결과로 바꿔 답합니다. `GEMINI_MODEL`이 비었거나 `uv sync --extra recognition`을 하지 않았으면 `pointing_result`가 실패로 옵니다. ② 가리키기가 없을 때: 모델이 3초마다 오는 사진을 보고 `report_current_artwork(artwork_id)`를 부릅니다. 값은 켜져 있는 작품 ID와 `unknown`입니다.
+- 작품을 처음 인식하면 모델이 질문을 기다리지 않고 `initial_description`(`data/artworks.csv`)으로 첫 설명을 합니다(`LIVE_INTRO`). 같은 작품은 다시 소개하지 않고, 다른 작품을 보다 돌아오면 한 문장으로 반깁니다.
+- 응답은 세션 내내 한국어입니다. 질문 언어나 `profile.language`와 상관없습니다(`server/live/live_context.py` `RESPONSE_LANGUAGE_RULE`, 12/2 결정).
 - `report_comparison(comparison_id)`는 지금 작품의 검증된 비교쌍만 받습니다. 아니면 거절하고 쓸 수 있는 ID를 돌려줍니다.
 - 질문마다 `lookup_facts(label, outcome)`로 그 작품의 사실을 받습니다(`LIVE_FACTS=per_question`, 기본). 조회한 턴이 질문으로 집계됩니다. `per_artwork`면 작품을 보고할 때 사실을 한 번에 주고 `report_question`으로 질문을 보고합니다.
 - 운영 페이지에서 끈 작품은 연결마다 목록에서 빠집니다.
@@ -148,6 +156,8 @@
 | `LIVE_FRAME_POLICY` | `every` | `every`는 사진을 모두 넘기고, `on_speech`는 연결 직후 첫 장과 질문하는 순간의 최신 한 장만 넘깁니다 |
 | `LIVE_FACTS` | `per_question` | 사실을 주는 시점. `per_artwork`는 조회 왕복이 없어 질문당 약 1초 빠르다고 코드 주석에 적혀 있습니다(이 문서에서 다시 재지는 않았습니다) |
 | `LIVE_RECOGNIZER_FALLBACK` | `off` | `on`이면 Live가 `report_current_artwork`에 `unknown`을 냈을 때 최근 사진 1장을 기준 이미지 검색(`artwork_recognizer.py`)으로 한 번 더 판단합니다. 찾으면 그 작품으로 처리하고 관람 기록의 `via`가 `recognizer`가 됩니다. `uv sync --extra recognition`이 필요하고, 못 불러오면 `unknown`을 유지합니다 |
+| `LIVE_INTRO` | `as_written` | 인식 직후 첫 설명의 길이. `as_written`은 `initial_description`을 줄이거나 더하지 않고 한국어로 말합니다. `short`·`medium`·`full`은 시험용입니다(`short`·`medium`은 연도 오류가 있어 기본값에서 뺐다고 코드 주석에 적혀 있습니다). `.env.example`에는 아직 없습니다 |
+| `GEMINI_MODEL` | 없음 | `/api/turn`용 모델이지만, 가리키기 인식의 영역 찾기도 이 값을 씁니다. 비어 있으면 가리키기가 실패합니다 |
 | `LIVE_PHONE_IDLE_S` | `30` | 폰이 이 초만큼 조용하면 연결을 닫음 |
 | `LIVE_START_SENSITIVITY` | `LOW` | 말 시작 감지 민감도(`LOW`·`HIGH`). 짧은 추임새를 덜 잡습니다 |
 | `LIVE_SILENCE_MS`, `LIVE_PREFIX_MS` | `700`, `300` | 말이 끝났다고 보는 무음 길이, 말 시작 앞에 붙여 두는 길이(ms) |
@@ -223,7 +233,7 @@
 | `/ws/live`의 메시지·설정 | `server/live/live.py`(주고받기), `server/live/live_conversation.py`(`artwork`·`comparison` 메시지), `server/live/live_config.py`(환경 변수), `static/live/live_conversation.js`(폰), `tests/live/test_live_session_lifetime.py`, 이 문서 |
 
 
-## FE2 실험 브랜치: 작품 이미지
+## 작품 이미지 (FE2, 12/2 PR #39로 main에 들어옴)
 
 `GET /api/artwork-images`는 `artworks`(한국 작품 ID)와 `comparisons`(비교쌍 ID)를 키로 하는 이미지·출처 목록을 반환한다. `image_url`은 이 서버의 JPEG 경로이며 사용 보류 또는 후보 기본 미선택일 때 빈 문자열이다. `?include_candidates=true`로 Commons 대체 후보 3건을 포함한다. 기본 해외 12건, 후보 포함 15건이며 한국 작품은 11건이다.
 
