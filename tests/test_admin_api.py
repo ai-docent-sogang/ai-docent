@@ -88,6 +88,9 @@ with tempfile.TemporaryDirectory() as tmp:
                   len(body["artworks_without_records"]) == 10
                   and ARTWORK not in body["artworks_without_records"],
                   str(len(body["artworks_without_records"])))
+            check("지역별·연령별 합계(profiles)를 준다, 교차표는 없다",
+                  set(body.get("profiles", {})) == {"region", "age_group", "small_cell", "note"},
+                  str(body.get("profiles"))[:80])
             check("읽은 파일을 알려 준다", body["range"]["files"] == ["visits-20261119.jsonl"],
                   str(body["range"]["files"]))
             check("기간을 비우면 오늘 하루를 본다",

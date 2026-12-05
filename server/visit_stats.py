@@ -24,6 +24,10 @@ from .question_labels import GROUPS, LABELS, OUTCOMES, group_of
 # 관람 하나가 자정을 넘기면 두 파일에 걸린다. 그래서 요청 기간 양쪽으로 하루씩 더 읽는다.
 EDGE_DAYS = 1
 ATTRIBUTION = "visit_start의 시각이 든 날의 관람으로 센다"
+# 실제 관람객 자료에서 관람 수가 이보다 작은 칸은 숫자를 숨긴다(재식별 방지, 12/04 결정).
+SMALL_CELL = 5
+PROFILE_NOTE = ("화면 선택값이다. 기본값(지역 north-america, 연령 20-29)을 바꾸지 않은 관람도 포함한다. "
+                "unrecorded는 이 칸이 생기기 전 기록이다")
 
 
 def _parse_day(text: str) -> date:
@@ -135,6 +139,41 @@ def _p90(values: list[int]) -> int | None:
         return None
     ordered = sorted(values)
     return ordered[math.ceil(0.9 * len(ordered)) - 1]
+
+
+def profiles(visits: dict[str, list[dict]], source_kind: str = "") -> dict:
+    """지역별·연령별 관람 수와 그 관람들의 말한 턴·사실 조회 질문 수. 교차표는 만들지 않는다.
+
+    visitor 자료에서는 관람 1~4건인 칸의 숫자를 None으로 바꾸고 suppressed를 붙인다.
+    운영 API는 인증이 없으므로 화면이 아니라 여기서 숨긴다.
+    """
+    out = {}
+    for field, values in (("region", visit_log.REGIONS), ("age_group", visit_log.AGE_GROUPS)):
+        cells = {key: {"visits": 0, "speech_turns": 0, "questions": 0}
+                 for key in (*values, "unrecorded")}
+        for rows in visits.values():
+            start = next(r for r in rows if r.get("event") == "visit_start")
+            key = start.get(field)
+            key = key if key in values else "unrecorded"
+            turns = [r for r in rows if r.get("event") == "question"]
+            cell = cells[key]
+            cell["visits"] += 1
+            cell["speech_turns"] += len(turns)
+            cell["questions"] += sum(r.get("grounded") is True for r in turns)
+        if source_kind == "visitor":
+            small = [k for k, c in cells.items() if 0 < c["visits"] < SMALL_CELL]
+            if len(small) == 1:
+                # 숨긴 칸이 하나뿐이면 관람 총계에서 나머지를 빼서 알아낼 수 있다.
+                # 0이 아닌 다음으로 작은 칸 하나를 더 숨긴다(보완 숨김).
+                rest = sorted((c["visits"], k) for k, c in cells.items()
+                              if c["visits"] > 0 and k not in small)
+                small += [rest[0][1]] if rest else []
+            for key in small:
+                cells[key].update(visits=None, speech_turns=None, questions=None, suppressed=True)
+        out[field] = cells
+    out["small_cell"] = SMALL_CELL if source_kind == "visitor" else None
+    out["note"] = PROFILE_NOTE
+    return out
 
 
 def summarize(visits: dict[str, list[dict]]) -> dict:
@@ -265,6 +304,7 @@ def collect(from_day: str, to_day: str, source_kind: str, folder: Path | None = 
                                               last + timedelta(days=EDGE_DAYS)), source_kind)
     visits, warnings = group_visits(rows, first, last)
     out = summarize(visits)
+    out["profiles"] = profiles(visits, source_kind)
     out["range"] = {"from": from_day, "to": to_day, "files": files, "attribution": ATTRIBUTION}
     out["source_kind"] = source_kind
     out["warnings"] = warnings

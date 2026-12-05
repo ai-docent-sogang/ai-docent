@@ -122,7 +122,13 @@ with tempfile.TemporaryDirectory() as tmp:
     refused("한 말을 넣으려 하면 거부한다", "question", artwork_id="KHD_SSIREUM",
             said="This painting was created by Kim Hong-do.")
     refused("서버 세션 ID를 넣으려 하면 거부한다", "visit_start", session_id="d2cedb99177d4b32")
-    refused("국적·연령대를 넣으려 하면 거부한다", "visit_start", country="France", age_group="adult")
+    # 12/04 결정: 지역·연령 구간은 정해진 값만 남긴다. 국가 이름 칸(country)은 여전히 없고,
+    # region·age_group 칸도 목록 밖 값은 거부한다(profile_fields()를 거치지 않은 값은 부르는 쪽 버그).
+    refused("국가 이름 칸(country)을 넣으려 하면 거부한다", "visit_start", country="France")
+    refused("visit_start.region에 목록 밖 값은 거부한다", "visit_start", region="France",
+            age_group="20-29")
+    refused("visit_start.age_group에 목록 밖 값은 거부한다", "visit_start", region="europe",
+            age_group="adult")
     refused("긴 글자는 칸 이름이 맞아도 거부한다", "question", artwork_id="x" * 65)
     refused("모르는 사건은 거부한다", "visitor_face")
     refused("quality에 모르는 값은 거부한다", "quality", issue="배가 고프다")
@@ -287,10 +293,91 @@ with tempfile.TemporaryDirectory() as tmp:
           lines(tmp)[1]["input_audio"] == 60 and lines(tmp)[1]["total"] == 100)
 
 
+print("\n8-1. 지역·연령 구간: 정해진 값만 남기고 목록 밖 글자는 한 자도 남기지 않는다")
+from server.live import live_context  # noqa: E402
+
+pf = visit_log.profile_fields
+for region in ("north-america", "europe", "china", "japan"):
+    check(f"화면 지역 값 {region!r}는 그대로", pf({"country": region})["region"] == region)
+for age in ("10-19", "20-29", "30-39", "40-49", "50-59", "60+"):
+    check(f"화면 연령 값 {age!r}는 그대로", pf({"age_group": age})["age_group"] == age)
+check("국가 이름은 지역으로 접힌다(France→europe, canada→north-america, 대소문자·공백 무시)",
+      pf({"country": " France "})["region"] == "europe" and pf({"region": "canada"})["region"] == "north-america")
+check("region이 country보다 먼저다", pf({"region": "japan", "country": "france"})["region"] == "japan")
+check("접을 곳이 없는 국가 이름·아무 글자는 other",
+      pf({"country": "taiwan"})["region"] == "other"
+      and pf({"country": "Seoul, Mapo-gu 123"})["region"] == "other")
+check("빈 profile·없음은 unset·unset",
+      pf({}) == {"region": "unset", "age_group": "unset"} and pf(None) == pf({"region": "  "}))
+check("연령 별칭 teen→10-19, senior→60+",
+      pf({"age": "teen"})["age_group"] == "10-19" and pf({"age_group": "Senior"})["age_group"] == "60+")
+check("child·adult·목록 밖 연령은 unset",
+      [pf({"age_group": a})["age_group"] for a in ("child", "adult", "35", "seventy")] == ["unset"] * 4)
+check("글자가 아닌 값도 목록 값으로만 바뀐다",
+      pf({"region": 3, "age_group": ["60+"]}) == {"region": "other", "age_group": "unset"})
+check("화면 지역 값 목록이 live_context.REGION_NAMES와 같다",
+      set(visit_log.REGIONS) - {"other", "unset"} == set(live_context.REGION_NAMES))
+check("화면 연령 값 목록이 live_context.AGE_GROUPS와 같다",
+      set(visit_log.AGE_GROUPS) - {"unset"} == set(live_context.AGE_GROUPS))
+check("국가 이름 별칭은 모두 live_context.REGION_TAGS에 있는 이름이다",
+      set(visit_log.REGION_ALIASES) <= set(live_context.REGION_TAGS))
+
+with tempfile.TemporaryDirectory() as tmp:
+    env(LIVE_VISIT_LOG="team", LIVE_VISIT_DIR=tmp)
+    clock, _ = fake_clock()
+    visit_log.start(mode="handsfree", model="m", voice="Kore", clock=clock,
+                    profile={"country": "japan", "age_group": "60+", "language": "ko"}).end()
+    visit_log.start(mode="handsfree", model="m", voice="Kore", clock=clock,
+                    profile={"country": "Seoul, Mapo-gu 123", "age_group": "Gangnam 42",
+                             "name": "Hong Gildong"}).end()
+    visit_log.start(mode="handsfree", model="m", voice="Kore", clock=clock).end()
+    starts = [r for r in lines(tmp) if r["event"] == "visit_start"]
+    raw = "".join(p.read_text(encoding="utf-8") for p in Path(tmp).glob("visits-*.jsonl"))
+    check("허용 값은 visit_start에 그대로 남는다",
+          (starts[0]["region"], starts[0]["age_group"]) == ("japan", "60+"), str(starts[0]))
+    check("목록 밖 값은 other·unset으로 남는다",
+          (starts[1]["region"], starts[1]["age_group"]) == ("other", "unset"), str(starts[1]))
+    check("profile 없이 시작하면 unset·unset",
+          (starts[2]["region"], starts[2]["age_group"]) == ("unset", "unset"), str(starts[2]))
+    for text in ("Seoul", "Mapo", "Gangnam", "Hong", "name"):
+        check(f"기록 파일에 {text!r}가 없다", text not in raw)
+
+
+print("\n8-2. ui_lang: 응답 언어 설정값도 정해진 값만 남긴다")
+check("ko·en은 그대로(대소문자·공백 무시)",
+      [visit_log.ui_lang_field(v) for v in ("ko", " EN ")] == ["ko", "en"])
+check("목록 밖 글자·빈 값·글자가 아닌 값은 unset",
+      [visit_log.ui_lang_field(v) for v in ("Seoul Mapo 12", "fr", "", None, ["ko"], 3)] == ["unset"] * 6)
+with tempfile.TemporaryDirectory() as tmp:
+    env(LIVE_VISIT_LOG="team", LIVE_VISIT_DIR=tmp)
+    clock, _ = fake_clock()
+    # live.py는 profile.language를 16자로 잘라 넘긴다. 폰이 아무 글자나 보내도 기록에 남지 않아야 한다.
+    visit_log.start(mode="handsfree", model="m", voice="Kore", clock=clock,
+                    ui_lang="Seoul Mapo 12"[:16], profile={"language": "Seoul Mapo 12"}).end()
+    visit_log.start(mode="handsfree", model="m", voice="Kore", clock=clock, ui_lang="ko").end()
+    starts = [r for r in lines(tmp) if r["event"] == "visit_start"]
+    raw = "".join(p.read_text(encoding="utf-8") for p in Path(tmp).glob("visits-*.jsonl"))
+    check("목록 밖 ui_lang은 unset으로 남는다", starts[0]["ui_lang"] == "unset", str(starts[0]))
+    check("ko는 그대로 남는다", starts[1]["ui_lang"] == "ko", str(starts[1]))
+    check("기록 파일에 'Seoul'·'Mapo'가 없다", "Seoul" not in raw and "Mapo" not in raw)
+    log = visit_log.VisitLog(Path(tmp), "team_rehearsal", clock=clock)
+    try:
+        log.event("visit_start", ui_lang="Seoul")
+    except visit_log.FieldNotAllowed:
+        check("visit_start에 목록 밖 ui_lang을 직접 넣으면 거부한다", True)
+    else:
+        check("visit_start에 목록 밖 ui_lang을 직접 넣으면 거부한다", False)
+check("profile이 dict가 아니어도(리스트·문자열·None·숫자) 예외 없이 unset·unset",
+      all(visit_log.profile_fields(v) == {"region": "unset", "age_group": "unset"}
+          for v in (["japan"], "japan", None, 3)))
+
+
 print("\n9. 설계 문서와 코드가 같은 사건을 말한다")
 design = (Path(__file__).resolve().parent.parent / "docs/FE1/관람기록_설계.md").read_text(encoding="utf-8")
 for kind in visit_log.ALLOWED:
     check(f"설계 문서에 `{kind}`가 적혀 있다", f"`{kind}`" in design)
+for field in ("region", "age_group"):
+    check(f"설계 문서에 visit_start의 `{field}`가 적혀 있다", f"`{field}`" in design)
 
 env()
 print(f"\n관람 기록 시험: 통과 {PASS}건, 실패 {FAIL}건")

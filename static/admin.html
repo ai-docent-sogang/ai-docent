@@ -104,6 +104,10 @@
     .bar { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
     .bar .track { width: 80px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--muted); }
     .bar .fill { height: 100%; background: var(--primary); }
+    .prow { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+    .prow .pname { width: 72px; }
+    .prow .track { width: 160px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--muted); }
+    .prow .fill { height: 100%; background: var(--primary); }
 
     .two { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
     .two h2 + p { margin-top: 12px; }
@@ -194,7 +198,7 @@
         <table>
           <thead><tr>
             <th>작품</th><th class="num">인식 보고</th><th class="num">구간</th><th class="num">재방문</th>
-            <th class="num">인식 구간(체류 아님)</th><th class="num">질문</th><th>작품 관심 비율</th>
+            <th class="num">인식 구간(체류 아님)</th><th class="num">사실 조회 질문</th><th>작품 관심 비율</th>
             <th class="num">근거 없음</th><th class="num">비교</th><th class="num">토큰</th>
           </tr></thead>
           <tbody id="artworks"></tbody>
@@ -206,11 +210,12 @@
       <div class="card pad" id="flow"></div>
       <div class="card pad" id="health"></div>
     </div>
+    <div class="card pad" id="profiles"></div>
   </section>
 
   <section id="tab-labels" class="stack" hidden>
     <div class="card pad">
-      <h2 id="groups-title">질문 종류</h2>
+      <h2 id="groups-title">작품 사실을 조회한 질문의 종류</h2>
       <div class="groupbar" id="groupbar"></div>
       <div class="groups" id="groups"></div>
       <div class="notices" id="label-notice" style="margin-top:16px"></div>
