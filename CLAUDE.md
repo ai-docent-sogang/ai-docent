@@ -15,7 +15,8 @@ Claude Code가 이 저장소에서 작업할 때 읽는 파일이다. 팀 공통
 ## 실행과 확인
 
 - 설치: `uv sync` (사진 인식까지 쓰려면 `uv sync --extra recognition`)
-- 서버: `uv run uvicorn server.app:app --host 0.0.0.0 --port 8000`
+- 서버: `uv run --extra recognition uvicorn server.app:app --host 0.0.0.0 --port 8000`
+  - `--extra recognition`을 빼면 `uv run`이 실행 전에 인식 패키지(pillow·torch)를 지워 가리키기가 동작하지 않는다(12/7 폰 시험). 서버를 켤 때 `[live] 경고` 줄이 없어야 한다.
 - 콘텐츠 CSV를 고친 뒤에는 검사 도구를 돌린다: `PYTHONPATH=. uv run python -m tools.check_content`. errors가 0이어야 한다(2026-11-24 기준 0 errors, 18 warnings). 그다음 서버를 다시 켜서 확인한다.
 - 프롬프트나 콘텐츠를 바꾼 뒤에는 서버를 다시 켜고, `data/eval/questions.csv`의 같은 질문 세트로 바꾸기 전과 후를 비교한다.
 

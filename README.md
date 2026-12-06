@@ -164,7 +164,7 @@ Live에 필요한 WebSocket 패키지는 `uv sync`로 함께 설치됩니다.
 4. 서버를 시작합니다.
 
    ```powershell
-   uv run uvicorn server.app:app --host 127.0.0.1 --port 8000
+   uv run --extra recognition uvicorn server.app:app --host 127.0.0.1 --port 8000
    ```
 
    같은 PC의 Edge나 Chrome에서 `http://localhost:8000`을 엽니다. 이 명령은 같은 PC에서만 접속됩니다. 폰으로 시험하려면 HTTPS 주소가 필요하므로 아래 [실행](#실행)의 Cloudflare 터널을 씁니다(Windows 설치: `winget install --id Cloudflare.cloudflared -e`). 관람을 시작하고 카메라·마이크 권한을 허용합니다. 운영 화면은 `http://localhost:8000/admin`에서 확인할 수 있습니다. 서버를 종료하려면 PowerShell에서 `Ctrl+C`를 누릅니다.
@@ -178,8 +178,10 @@ uv run python -m tools.check_content
 ## 실행
 
 ```bash
-uv run uvicorn server.app:app --host 0.0.0.0 --port 8000
+uv run --extra recognition uvicorn server.app:app --host 0.0.0.0 --port 8000
 ```
+
+`--extra recognition`을 빼면 `uv run`이 실행 전에 가리키기 인식 패키지(pillow·torch 등)를 지웁니다. 그러면 가리키기가 동작하지 않고, 서버를 켤 때 `[live] 경고` 줄이 나옵니다.
 
 아이폰 Safari는 HTTPS 주소에서만 카메라와 마이크를 허용합니다. 다음 두 방법 중 하나를 사용합니다.
 
@@ -196,7 +198,7 @@ mkdir -p certs && openssl req -x509 -newkey rsa:2048 -nodes -days 30 -keyout cer
 ```
 
 ```bash
-uv run uvicorn server.app:app --host 0.0.0.0 --port 8443 --ssl-keyfile certs/key.pem --ssl-certfile certs/cert.pem
+uv run --extra recognition uvicorn server.app:app --host 0.0.0.0 --port 8443 --ssl-keyfile certs/key.pem --ssl-certfile certs/cert.pem
 ```
 
 **운영 화면(/admin) 확인**: 서버를 켠 노트북에서 `http://localhost:8000/admin`을 엽니다. 인증이 없으므로 터널 주소로 열지 않고 로컬에서만 씁니다([시연 체크리스트](docs/시연_체크리스트.md)).
