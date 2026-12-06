@@ -20,6 +20,15 @@ def point_coordinates(value):
     return result
 
 
+def pointing_summary(detail, found, elapsed_s):
+    """가리키기 한 번의 결과를 터미널 한 줄로 만든다. 영역과 점수만 남기고 사진은 남기지 않는다."""
+    box = detail.get("box")
+    area = ("영역 (%.2f,%.2f)-(%.2f,%.2f)" % tuple(box)) if box else "영역 없음"
+    hits = " · ".join(f"{rank}위 {aid} {score:.2f}"
+                      for rank, (aid, score) in enumerate(detail.get("hits") or [], 1))
+    return f"[live] 가리키기: {area}{' · ' + hits if hits else ''} → {found} ({elapsed_s:.1f}초)"
+
+
 class PointingSelection:
     def __init__(self, conversation, client, session):
         self.conversation = conversation
@@ -88,7 +97,9 @@ class PointingSelection:
             if self.recognizer is None:
                 from ..artwork_recognizer import ArtworkRecognizer
                 self.recognizer = ArtworkRecognizer(self.conversation.artworks)
-            found = await asyncio.to_thread(self.recognizer.recognize, jpeg, self.client, model, pointing)
+            detail = {}
+            found = await asyncio.to_thread(self.recognizer.recognize, jpeg, self.client, model, pointing, detail)
+            print(pointing_summary(detail, found, time.monotonic() - started), flush=True)
             if self.closed:
                 return
             valid = found in self.conversation.artworks
@@ -115,7 +126,9 @@ class PointingSelection:
                         + json.dumps(context, ensure_ascii=False))]), turn_complete=True)
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except Exception as exc:
+            # 폰에는 자세한 내용을 보내지 않고, 원인을 찾을 수 있게 서버 터미널에만 남긴다.
+            print(f"[live] 가리키기 인식 실패: {exc!r}"[:300], flush=True)
             state["pointing_artwork"] = state["artwork_id"] = ""
             state["comparison_id"] = ""
             self.emit(type="pointing_result", ok=False,
