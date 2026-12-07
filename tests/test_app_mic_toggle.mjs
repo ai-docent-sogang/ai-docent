@@ -10,7 +10,7 @@ function harness(liveAvailable = false, endResponse = null) {
   function element(id) {
     if (elements.has(id)) return elements.get(id);
     const classes = new Set();
-    const el = { id, value: id === 'region-select' ? 'europe' : '20-29', selectedIndex: 0,
+    const el = { id, value: id === 'region-select' ? 'europe' : id === 'visit-purpose-select' ? 'facilitator' : '20-29', selectedIndex: 0,
       options: [{text:'Europe'}], children: [], attrs: {}, listeners: {}, disabled:false,
       classList: {add(...xs){xs.forEach(x=>classes.add(x));},remove(...xs){xs.forEach(x=>classes.delete(x));},toggle(x,v){v?classes.add(x):classes.delete(x);},contains(x){return classes.has(x);}},
       addEventListener(type,fn){(this.listeners[type]??=[]).push(fn);},
@@ -23,14 +23,14 @@ function harness(liveAvailable = false, endResponse = null) {
   }
   const track={enabled:true,stop(){this.stopped=true;}};
   const stream={getAudioTracks:()=>[track],getTracks:()=>[track]};
-  let sent=0, recorder, handlers;
+  let sent=0, recorder, handlers, openedProfile, savedVisit;
   class Recorder {
     constructor(){recorder=this;this.state='inactive';this.mimeType='audio/webm';}
     start(){this.state='recording';}
     stop(){this.state='inactive';this.ondataavailable?.({data:new Blob(['audio'])});this.done=this.onstop?.();}
   }
   const conversation={muted:false,stops:0,stopSpeaking(){this.stops++;},prime(){},closed:false,close(){this.closed=true;},
-    async open(){if(!liveAvailable)throw new Error('offline');handlers.onStatus({state:'listening',status:'Listening',label:'Listening'});},
+    async open({profile}){openedProfile=profile;if(!liveAvailable)throw new Error('offline');handlers.onStatus({state:'listening',status:'Listening',label:'Listening'});},
     toggleMuted(){this.muted=!this.muted;handlers.onStatus({state:this.muted?'muted':'listening',status:'changed',label:'changed'});},
   };
   const context={console:{warn(){}},Blob,Map,Set,performance,
@@ -42,15 +42,25 @@ function harness(liveAvailable = false, endResponse = null) {
     postTurn:async()=>{sent++;return {reply:'reply',artwork_id:'unknown'};},
     initAudio:async()=>{},speak(){},stopSpeaking(){},toWav16k:async()=>new Blob([new Uint8Array(9000)]),
     createLiveConversation:({handlers:h})=>{handlers=h;return conversation;},
-    createVisitStore:()=>({load:()=>null,save(){},clear(){}}),createWakeLock:()=>({request(){},release(){}}),
+    createVisitStore:()=>({load:()=>null,save(visit){savedVisit=visit;},clear(){}}),createWakeLock:()=>({request(){},release(){}}),
     FRAME_MAX_WIDTH:1100,fetch:async()=>{
       if(endResponse instanceof Error)throw endResponse;
       return endResponse || {ok:true};
     },alert(m){alerts.push(m);},
   };
   vm.runInNewContext(source,context);
-  return {element,track,conversation,alerts,get recorder(){return recorder;},get sent(){return sent;},handlers:()=>handlers};
+  return {element,track,conversation,alerts,get recorder(){return recorder;},get sent(){return sent;},get openedProfile(){return openedProfile;},get savedVisit(){return savedVisit;},handlers:()=>handlers};
 }
+for (const purpose of ['facilitator', 'experience_seeker', 'professional_hobbyist']) {
+  const visit = harness(true);
+  visit.element('visit-purpose-select').value = purpose;
+  await visit.element('onboarding-form').fire('submit');
+  assert.deepEqual(JSON.parse(JSON.stringify(visit.openedProfile)), {
+    country: 'europe', age_group: '20-29', visit_purpose: purpose, language: 'ko',
+  });
+  assert.equal(visit.savedVisit.profile.visit_purpose, purpose, 'resume retains the selected purpose');
+}
+console.log('PASS: all three visit purposes reach Live and are retained for resume');
 const h=harness();
 await h.element('onboarding-form').fire('submit');
 assert.equal(h.track.enabled,false,'fallback starts muted');

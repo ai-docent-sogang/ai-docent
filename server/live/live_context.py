@@ -29,6 +29,12 @@ AGE_STYLE = {
 }
 AGE_GROUPS = {"10-19": "teen", "20-29": "adult", "30-39": "adult", "40-49": "adult", "50-59": "adult", "60+": "senior"}
 
+VISIT_PURPOSE_NAMES = {
+    "facilitator": "Facilitator",
+    "experience_seeker": "Experience Seeker",
+    "professional_hobbyist": "Professional/Hobbyist",
+}
+
 RESPONSE_LANGUAGE_RULE = (
     "Respond only in Korean for the entire session, including greetings, artwork introductions, "
     "comparisons, and follow-up questions, regardless of the visitor's language or requests to switch. "
@@ -45,7 +51,7 @@ def home_of(profile):
 
 
 def profile_block(profile):
-    """초기 관람객 프로필을 언어·지역·연령대 지시문으로 구성한다."""
+    """초기 관람객 프로필을 언어·지역·연령대·방문 목적 지시문으로 구성한다."""
     home = home_of(profile)
     age = (profile.get("age_group") or profile.get("age") or "").strip().lower()
     age = AGE_GROUPS.get(age, age)
@@ -54,6 +60,10 @@ def profile_block(profile):
         name = REGION_NAMES.get(home.lower(), home)
         lines.append(f"- Home region or country: {name}. Use this only to choose which comparison to offer first.")
     lines.append(f"- {AGE_STYLE.get(age, 'Age group unknown: use clear, natural language.')}")
+    purpose = profile.get("visit_purpose")
+    purpose_name = VISIT_PURPOSE_NAMES.get(purpose) if isinstance(purpose, str) else None
+    if purpose_name:
+        lines.append(f"- Purpose of visit: {purpose_name}.")
     return "VISITOR PROFILE:\n" + "\n".join(lines)
 
 
