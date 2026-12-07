@@ -58,6 +58,23 @@ RECONNECT_WAIT_MAX = 5   # 재연결 사이 최대 대기(초)
 
 # 재개 정보: session_id → {handle, artwork_id, updated}. 종료 후 2시간까지 유지한다.
 HANDLE_TTL_S = 2 * 60 * 60
+
+
+ANSWER_EXPECTED_TOOLS = ("lookup_facts", "report_question", "report_comparison")
+
+
+def unanswered_tool_note(state, now, how):
+    """함수 결과를 보낸 뒤 Live가 한 마디도 하지 않았는데 다음 질문이 오면 터미널에 남길 문장을 돌려준다.
+
+    함수 직후의 말 없는 turn_complete는 정상이라(답은 그 뒤에 온다) 턴 끝이 아니라 다음 입력에서 판단한다.
+    12/6 폰 시험에서 lookup_facts 직후 답이 없던 3턴의 원인을 다음 시험에서 좁히기 위한 진단이다.
+    """
+    waiting, state["tool_waiting"] = state.get("tool_waiting"), None
+    if not waiting:
+        return None
+    names, sent_at = waiting
+    return (f"[live] 진단: 함수 {','.join(names)} 결과를 보낸 뒤 {now - sent_at:.1f}초 동안 말이 없었는데 "
+            f"다음 질문({how})이 왔다. 작품 {state.get('artwork_id') or '-'}")
 CLEANUP_INTERVAL_S = 60
 resume_store = {}
 # 연결 정보: session_id → {close, state, reconnects}. 같은 관람에는 연결 하나만 유지한다.
@@ -288,6 +305,9 @@ async def live(ws: WebSocket):
                     if text:
                         if settings.FRAME_POLICY == "on_speech":
                             await send_held_frame(session)   # 질문하는 순간의 사진
+                        note = unanswered_tool_note(state, time.monotonic(), "text")
+                        if note:
+                            print(note, flush=True)
                         state["heard"] += text
                         state["channel"] = "text"
                         state["heard_at"] = time.monotonic()
@@ -337,6 +357,10 @@ async def live(ws: WebSocket):
                     responses.append(types.FunctionResponse(id=call.id, name=call.name, response=result))
                 if responses:
                     await session.send_tool_response(function_responses=responses)
+                    # 답이 따라와야 하는 함수만 본다. report_current_artwork 뒤에는 조용히 있는 것이 정상이다.
+                    answered = [r.name for r in responses if r.name in ANSWER_EXPECTED_TOOLS]
+                    if answered:
+                        state["tool_waiting"] = (answered, time.monotonic())
             activity = getattr(m, "voice_activity", None)
             if activity is not None:
                 kind = getattr(activity, "voice_activity_type", None)
@@ -363,6 +387,9 @@ async def live(ws: WebSocket):
                     # (state["heard"]로 판단하지 않는다: 추임새에 Live가 침묵하면 heard가 다음 턴까지 남는다)
                     state["turn_frame_sent"] = True
                     await send_held_frame(session)
+                note = unanswered_tool_note(state, time.monotonic(), "voice")
+                if note:
+                    print(note, flush=True)
                 state["heard"] += c.input_transcription.text
                 state["heard_at"] = time.monotonic()
                 state["channel"] = state["channel"] or "voice"
@@ -371,6 +398,7 @@ async def live(ws: WebSocket):
                 state["turn_open"] = True
                 for part in c.model_turn.parts or []:
                     if part.inline_data and part.inline_data.data:
+                        state["tool_waiting"] = None   # 말을 시작했다
                         if state["first_audio_at"] is None:
                             state["first_audio_at"] = time.monotonic()
                         to_browser.put_nowait(("bytes", part.inline_data.data))  # 24kHz PCM 그대로

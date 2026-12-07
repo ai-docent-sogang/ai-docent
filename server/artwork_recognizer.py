@@ -30,8 +30,11 @@ class ArtworkRecognizer:
             raise ValueError("The demo index must contain 11 approved works mapped to the service catalog")
         return index, mapping
 
-    def recognize(self, jpeg_bytes, client, model, pointing=None):
+    def recognize(self, jpeg_bytes, client, model, pointing=None, detail=None):
+        """작품 ID 또는 "unknown"을 돌려준다. detail(dict)을 주면 진단용 영역·상위 점수를 채운다(사진은 넣지 않는다)."""
         from PIL import Image, ImageOps
+
+        detail = {} if detail is None else detail
 
         try:
             with Image.open(io.BytesIO(jpeg_bytes), formats=["JPEG"]) as source:
@@ -46,11 +49,13 @@ class ArtworkRecognizer:
                  if pointing is not None else
                  "the artwork indicated by the visible index fingertip, or the main artwork if no fingertip is visible"),
             )
+            detail["box"] = box
             if box is None:
                 return "unknown"
             index, mapping = self.candidates
             with crop_artwork(image, box) as crop:
-                hits = index.search(crop, k=1, allowed_ids=mapping)
+                hits = index.search(crop, k=2, allowed_ids=mapping)
+        detail["hits"] = [(mapping[h["artwork_id"]], h["score"]) for h in hits]
         if not hits:
             return "unknown"
         hit = hits[0]

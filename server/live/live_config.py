@@ -91,6 +91,38 @@ def env_summary_line():
             f"recognizer_fallback={RECOGNIZER_FALLBACK} intro={LIVE_INTRO}")
 
 
+def pointing_model_warning(gemini_model=None, live_model=None):
+    """가리키기의 그림 영역 찾기에 쓸 수 없는 GEMINI_MODEL이면 경고 문장을, 괜찮으면 None을 돌려준다.
+
+    영역 찾기는 일반 호출(generateContent)이라 Live 전용 모델로는 매번 400으로 실패한다(12/6 휴대폰 시험).
+    """
+    model = (os.environ.get("GEMINI_MODEL", "") if gemini_model is None else gemini_model).strip()
+    live = LIVE_MODEL if live_model is None else live_model
+    if not model:
+        return "[live] 경고: GEMINI_MODEL이 비어 있어 가리키기 인식이 동작하지 않는다"
+    if model == live or "live" in model.lower():
+        return (f"[live] 경고: GEMINI_MODEL={model}은 Live 모델이라 가리키기 인식이 동작하지 않는다. "
+                "일반 모델 ID를 적는다(LIVE_MODEL과 따로)")
+    return None
+
+
+RECOGNITION_MODULES = ("PIL", "torch", "transformers", "numpy")
+
+
+def recognition_packages_warning(find_spec=None):
+    """가리키기 인식 패키지가 없으면 경고 문장을, 있으면 None을 돌려준다. 불러오지 않고 있는지만 본다.
+
+    `uv run`은 --extra recognition 없이 실행하면 이 패키지들을 지운다(12/7 폰 시험).
+    """
+    import importlib.util
+    find_spec = find_spec or importlib.util.find_spec
+    missing = [name for name in RECOGNITION_MODULES if find_spec(name) is None]
+    if not missing:
+        return None
+    return (f"[live] 경고: 가리키기 인식 패키지({', '.join(missing)})가 없어 가리키기가 동작하지 않는다. "
+            "uv run --extra recognition uvicorn ... 로 켠다")
+
+
 _config_line_printed = False
 
 
@@ -100,6 +132,9 @@ def print_live_config():
     if not _config_line_printed:
         _config_line_printed = True
         print(env_summary_line(), flush=True)
+        for warning in (pointing_model_warning(), recognition_packages_warning()):
+            if warning:
+                print(warning, flush=True)
 
 
 # 아래 두 신호는 서버에서 생성하므로 관람객 발화 이력에서 제외한다.

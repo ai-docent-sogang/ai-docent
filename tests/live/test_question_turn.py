@@ -187,6 +187,16 @@ with tempfile.TemporaryDirectory() as tmp:
     check("거절된 비교는 질문으로 세지 않는다", got.get("ok") is False and c.state["grounded"] is False,
           str(got)[:80])
 
+# 12/6 진단: 답이 따라와야 하는 함수 뒤에 말 없이 다음 질문이 오면 한 번만 알린다.
+state = {"tool_waiting": None, "artwork_id": ARTWORK}
+check("기다리는 함수가 없으면 알리지 않는다", relay.unanswered_tool_note(state, 10.0, "text") is None)
+state["tool_waiting"] = (["lookup_facts"], 3.0)
+note = relay.unanswered_tool_note(state, 10.0, "text")
+check("lookup_facts 뒤 말 없이 다음 질문이 오면 알린다",
+      note is not None and "lookup_facts" in note and "7.0초" in note and ARTWORK in note, str(note))
+check("한 번 알리면 비운다", state["tool_waiting"] is None and relay.unanswered_tool_note(state, 11.0, "voice") is None)
+check("report_current_artwork는 진단 대상이 아니다", "report_current_artwork" not in relay.ANSWER_EXPECTED_TOOLS)
+
 print(f"\n질문 턴 시험: 통과 {PASS}건, 실패 {FAIL}건")
 if FAIL:
     sys.exit(1)

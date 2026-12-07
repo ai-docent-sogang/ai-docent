@@ -81,7 +81,9 @@ class LiveConversation:
                  "grounded": False,
                  # 질문/첫 음성 시각과 채널, 현재 연결의 누적 사용량을 추적한다.
                  "heard_at": None, "first_audio_at": None, "channel": "", "usage": None,
-                 "usage_seen": {}, "speech_end_at": None}
+                 "usage_seen": {}, "speech_end_at": None,
+                 # 함수 결과를 보낸 뒤 아직 말이 없으면 (함수 이름들, 보낸 시각). 진단용(12/6, unanswered_tool_note).
+                 "tool_waiting": None}
 
     def push_said(self, text):
         """걸러 낸 뒤 남은 답변 받아쓰기를 폰에 보내고 관람 기억에 쌓는다."""

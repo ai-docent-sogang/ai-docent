@@ -157,7 +157,7 @@
 | `LIVE_FACTS` | `per_question` | 사실을 주는 시점. `per_artwork`는 조회 왕복이 없어 질문당 약 1초 빠르다고 코드 주석에 적혀 있습니다(이 문서에서 다시 재지는 않았습니다) |
 | `LIVE_RECOGNIZER_FALLBACK` | `off` | `on`이면 Live가 `report_current_artwork`에 `unknown`을 냈을 때 최근 사진 1장을 기준 이미지 검색(`artwork_recognizer.py`)으로 한 번 더 판단합니다. 찾으면 그 작품으로 처리하고 관람 기록의 `via`가 `recognizer`가 됩니다. `uv sync --extra recognition`이 필요하고, 못 불러오면 `unknown`을 유지합니다 |
 | `LIVE_INTRO` | `as_written` | 인식 직후 첫 설명의 길이. `as_written`은 `initial_description`을 줄이거나 더하지 않고 한국어로 말합니다. `short`·`medium`·`full`은 시험용입니다(`short`·`medium`은 연도 오류가 있어 기본값에서 뺐다고 코드 주석에 적혀 있습니다). `.env.example`에는 아직 없습니다 |
-| `GEMINI_MODEL` | 없음 | `/api/turn`용 모델이지만, 가리키기 인식의 영역 찾기도 이 값을 씁니다. 비어 있으면 가리키기가 실패합니다 |
+| `GEMINI_MODEL` | 없음 | 일반 호출(generateContent)용 모델. `/api/turn`과 가리키기 인식의 영역 찾기가 씁니다. **Live 모델을 넣으면 안 됩니다**(영역 찾기가 400으로 실패). 비었거나 Live 모델이면 서버를 켤 때 경고가 나오고, 가리키기가 실패하면 터미널에 `[live] 가리키기 인식 실패: …`가 찍힙니다. 12/6 시연 값 `gemini-3.5-flash-lite`([결정사항](결정사항.md)) |
 | `LIVE_PHONE_IDLE_S` | `30` | 폰이 이 초만큼 조용하면 연결을 닫음 |
 | `LIVE_START_SENSITIVITY` | `LOW` | 말 시작 감지 민감도(`LOW`·`HIGH`). 짧은 추임새를 덜 잡습니다 |
 | `LIVE_SILENCE_MS`, `LIVE_PREFIX_MS` | `700`, `300` | 말이 끝났다고 보는 무음 길이, 말 시작 앞에 붙여 두는 길이(ms) |
