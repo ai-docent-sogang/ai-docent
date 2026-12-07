@@ -92,7 +92,7 @@
 | --- | --- | --- | --- |
 | `mode` | handsfree면 예 | `"handsfree"` 또는 `"push"` | 없거나 다른 값이면 push로 봅니다 |
 | `session_id` | 아니오 | 문자열 | `/api/session`에서 받은 값. 없거나 서버를 다시 켜서 사라졌으면 새로 만들고 `ready`에 담아 돌려줍니다 |
-| `profile` | 아니오 | 객체 | `language`(`en`·`ko`·`zh`·`ja`. 웹앱은 `ko`만 보내고, 서버는 이 값과 상관없이 한국어로 답합니다), `region` 또는 `country`(`north-america`·`europe`·`china`·`japan` 또는 국가 이름), `age_group` 또는 `age`(`10-19`·`20-29`…`60+` 또는 `child`·`teen`·`adult`·`senior`). 연결할 때 한 번만 넣고 도중에 바꾸지 않습니다 |
+| `profile` | 아니오 | 객체 | `language`(`en`·`ko`·`zh`·`ja`. 웹앱은 `ko`만 보내고, 서버는 이 값과 상관없이 한국어로 답합니다), `region` 또는 `country`(`north-america`·`europe`·`china`·`japan` 또는 국가 이름), `age_group` 또는 `age`(`10-19`·`20-29`…`60+` 또는 `child`·`teen`·`adult`·`senior`). `visit_purpose`(선택: `facilitator`·`experience_seeker`·`professional_hobbyist`, 각각 Facilitator·Experience Seeker·Professional/Hobbyist). 방문 목적은 두 Live 모드의 초기 지시문에 전달하며, 없거나 허용되지 않은 값이면 생략합니다. 연결할 때 한 번만 넣고 도중에 바꾸지 않습니다 |
 | `resume` | 아니오 | `true` | 같은 관람에 이어 붙일 때. 아래 "끊기거나 바뀔 때" 참고 |
 | `artwork_id` | push면 예 | 문자열 | push에서 모르는 작품이면 `{"type":"error","message":"unknown artwork"}`를 보내고 닫습니다. handsfree에서는 있으면 그 작품으로 시작하고, 없거나 꺼진 작품이면 무시합니다 |
 
