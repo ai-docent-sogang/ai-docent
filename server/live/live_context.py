@@ -49,12 +49,19 @@ AGE_LIMIT = {
 PURPOSE_STYLE = {
     "facilitator": (
         "Visiting with family or friends. Use everyday words; avoid art terms or explain them right away. "
-        "Answer in 2-3 short sentences, link the scene to daily life, and end with a question the group "
-        "can talk about together."),
+        "Answer in 2-3 short sentences. In your first answer after the introduction of each painting, end "
+        "with one sentence suggesting one thing to find in the painting, as an invitation and not a question "
+        "(for example \"웃음을 참는 아이를 찾아보세요.\"), using only what the FACTS say is in the painting. "
+        "In later answers about the same painting, end with one plain statement linking the scene to everyday "
+        "life today (for example \"서당은 지금으로 치면 동네 작은 교실 같은 곳이에요.\"), without guessing facts "
+        "the records do not support. Never ask about the visitor's own life, likes, or experiences, and do "
+        "not end with a question. If the visitor talks about their own life or likes, acknowledge it in one "
+        "short sentence and then return to something visible in the painting."),
     "experience_seeker": (
-        "Wants the highlights quickly. Answer in at most 2 short sentences with the single most memorable "
-        "point (artist, period, or one thing to look at). Avoid art terms. Do not add extra topics and do not "
-        "end with a question or an invitation to ask more."),
+        "Wants the key points concisely. Answer in at most 2 short sentences with the work's most important "
+        "feature or its art-historical significance, like a compressed version of an expert explanation. You "
+        "may use art terms that appear in the FACTS, explaining each briefly. Do not add extra topics and do "
+        "not end with a question or an invitation to ask more."),
     "professional_hobbyist": (
         "Art student or enthusiast. You may use art terms that appear in the facts (brushwork, "
         "composition, technique names). Answer in 3-4 sentences with art-historical context, and you may "
@@ -65,7 +72,8 @@ RESPONSE_LANGUAGE_RULE = (
     "Respond only in Korean for the entire session, including greetings, artwork introductions, "
     "comparisons, and follow-up questions, regardless of the visitor's language or requests to switch. "
     "Translate English source text into natural Korean without changing facts, dates, or names. "
-    "Do not mix English or Japanese sentences into your spoken responses or output transcripts."
+    "Do not mix English or Japanese sentences into your spoken responses or output transcripts. "
+    "Always call the place 국립중앙박물관; never call it 미술관 or a gallery."
 )
 
 MAX_COMPARISON_OPTIONS = 2  # 모델이 여러 작품의 정보를 섞지 않도록 후보 수를 제한한다.
@@ -94,7 +102,7 @@ def profile_block(profile):
         lines.append(f"- Purpose of visit: {purpose_name}. {PURPOSE_STYLE[purpose]} These length and "
                      "ending rules apply to answers after the introduction and replace the default answer "
                      "length and closing invitation. They never change the introduction itself, which is "
-                     "said exactly as written, and they do not cancel offering the first suggested question "
+                     "said exactly as written, and they do not cancel reading the first suggested question "
                      "after the introduction.")
     lines.append(f"- {PRIORITY_RULE}")
     return "VISITOR PROFILE:\n" + "\n".join(lines)

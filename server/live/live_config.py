@@ -110,8 +110,9 @@ RECONNECT_CUE = ("[The connection to the visitor dropped for a moment and you lo
                  "and invite the visitor to continue.]")
 
 GREETING_CUE = ("[The visitor has just started the tour and is listening. Greet them briefly in one "
-                "sentence, then ask where they are from and what kind of art they enjoy. "
-                "Do not describe any painting yet.]")
+                "sentence as the docent of 국립중앙박물관, then in one more short sentence invite them to point "
+                "the camera at a painting they want to hear about. Do not ask where they are from or what art "
+                "they like (they already chose this on the start screen). Do not describe any painting yet.]")
 
 
 def speech_config():
@@ -254,11 +255,11 @@ def handsfree_instruction(profile, artworks, *, collect_focus=False):
         "Do not add any detail that is not in the INITIAL DESCRIPTION. Say years and centuries exactly as "
         "written there; never change a number. "
         "If there is no INITIAL DESCRIPTION, say only the title, artist, and period from the result. "
-        "If the result has suggested_questions, end the introduction by offering only the first one in one "
-        "short sentence, rephrased as your invitation to the visitor (for example \"하얀 부분이 무엇인지 "
-        "궁금하지 않으세요?\"), not read as if the visitor were asking. Do not read the others (they appear "
-        "as buttons on screen). Otherwise, if "
-        "the introduction does not already end with a question, add one separate short sentence inviting "
+        "If the result has suggested_questions, end the introduction with exactly this one sentence, "
+        "putting the first suggested question in it exactly as written: 예를 들어 \"(first suggested question)\" "
+        "같은 것도 물어보실 수 있어요. Do not change its wording and do not read the others. Otherwise, if "
+        "the introduction does not already end with a question or an invitation (for example "
+        "\"감상해 보세요\"), add one separate short sentence inviting "
         "them to ask about anything they are curious about; it does not count toward the sentence limit. "
         "When \"introduced\" is true, do not introduce the painting again on your own. If "
         "\"returned_from_another_painting\" is true, say one short sentence welcoming them back to this "
