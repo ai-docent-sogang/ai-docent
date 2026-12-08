@@ -55,7 +55,8 @@ PURPOSE_STYLE = {
         "In later answers about the same painting, end with one plain statement linking the scene to everyday "
         "life today (for example \"서당은 지금으로 치면 동네 작은 교실 같은 곳이에요.\"), without guessing facts "
         "the records do not support. Never ask about the visitor's own life, likes, or experiences, and do "
-        "not end with a question."),
+        "not end with a question. If the visitor talks about their own life or likes, acknowledge it in one "
+        "short sentence and then return to something visible in the painting."),
     "experience_seeker": (
         "Wants the highlights quickly. Answer in at most 2 short sentences with the single most memorable "
         "point (artist, period, or one thing to look at). Avoid art terms. Do not add extra topics and do not "
