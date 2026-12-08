@@ -25,7 +25,7 @@ AGE_STYLE = {
     "child": "The visitor is a child: use very simple words, short sentences, a warm tone, and ask what they can spot.",
     "teen": "The visitor is a teenager: use clear everyday words and a lively tone.",
     "adult": "The visitor is an adult: use clear, natural language.",
-    "senior": "The visitor is a senior: speak calmly and clearly, at a slightly slower pace.",
+    "senior": "The visitor is a senior: speak calmly and clearly. Put one piece of information in each short sentence.",
 }
 AGE_GROUPS = {"10-19": "teen", "20-29": "adult", "30-39": "adult", "40-49": "adult", "50-59": "adult", "60+": "senior"}
 
@@ -33,6 +33,32 @@ VISIT_PURPOSE_NAMES = {
     "facilitator": "Facilitator",
     "experience_seeker": "Experience Seeker",
     "professional_hobbyist": "Professional/Hobbyist",
+}
+
+# 입력이 부딪힐 때의 우선순위와 나이별 답변 길이 상한(BE1).
+PRIORITY_RULE = (
+    "If these profile rules conflict, follow this order: fact rules first, then the visitor's explicit "
+    "request in the conversation (for example \"explain in detail\" or \"just one sentence\"), then age, "
+    "then visit purpose, then home region.")
+AGE_LIMIT = {
+    "teen": "Whatever the visit purpose, keep each answer to at most 3 sentences in easy words.",
+    "senior": "Whatever the visit purpose, keep each answer to at most 3 sentences in easy words.",
+}
+
+# 방문 유형별 말하는 방식(BE1). 처음 소개는 원문 그대로이고, 이 규칙은 그 뒤 대화에 적용한다.
+PURPOSE_STYLE = {
+    "facilitator": (
+        "Visiting with family or friends. Use everyday words; avoid art terms or explain them right away. "
+        "Answer in 2-3 short sentences, link the scene to daily life, and end with a question the group "
+        "can talk about together."),
+    "experience_seeker": (
+        "Wants the highlights quickly. Answer in at most 2 short sentences with the single most memorable "
+        "point (artist, period, or one thing to look at). Avoid art terms. Do not add extra topics and do not "
+        "end with a question or an invitation to ask more."),
+    "professional_hobbyist": (
+        "Art student or enthusiast. You may use art terms that appear in the facts (brushwork, "
+        "composition, technique names). Answer in 3-4 sentences with art-historical context, and you may "
+        "suggest one detail or comparison to look at more closely."),
 }
 
 RESPONSE_LANGUAGE_RULE = (
@@ -60,11 +86,33 @@ def profile_block(profile):
         name = REGION_NAMES.get(home.lower(), home)
         lines.append(f"- Home region or country: {name}. Use this only to choose which comparison to offer first.")
     lines.append(f"- {AGE_STYLE.get(age, 'Age group unknown: use clear, natural language.')}")
+    if age in AGE_LIMIT:
+        lines.append(f"- {AGE_LIMIT[age]}")
     purpose = profile.get("visit_purpose")
     purpose_name = VISIT_PURPOSE_NAMES.get(purpose) if isinstance(purpose, str) else None
     if purpose_name:
-        lines.append(f"- Purpose of visit: {purpose_name}.")
+        lines.append(f"- Purpose of visit: {purpose_name}. {PURPOSE_STYLE[purpose]} These length and "
+                     "ending rules apply to answers after the introduction and replace the default answer "
+                     "length and closing invitation. They never change the introduction itself, which is "
+                     "said exactly as written, and they do not cancel offering the first suggested question "
+                     "after the introduction.")
+    lines.append(f"- {PRIORITY_RULE}")
     return "VISITOR PROFILE:\n" + "\n".join(lines)
+
+
+def persona_intro(art, profile):
+    """방문 유형에 맞는 소개 원문(`intro_<유형>`)이 있으면 그것을, 없으면 기본 `initial_description`을 쓴다."""
+    purpose = (profile or {}).get("visit_purpose")
+    text = (art.get(f"intro_{purpose}") or "").strip() if purpose in PURPOSE_STYLE else ""
+    return text or (art.get("initial_description") or "").strip()
+
+
+def persona_questions(art, profile):
+    """방문 유형별 추천 질문(`questions_<유형>`, `|`로 구분) 최대 3개. 없으면 빈 목록."""
+    purpose = (profile or {}).get("visit_purpose")
+    if purpose not in PURPOSE_STYLE:
+        return []
+    return [q.strip() for q in (art.get(f"questions_{purpose}") or "").split("|") if q.strip()][:3]
 
 
 def comparison_block(comparisons, artwork_id, profile, used_ids=()):
