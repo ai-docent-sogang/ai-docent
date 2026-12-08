@@ -210,6 +210,136 @@ export function topCards(stats) {
   }));
 }
 
+/** 서버가 보낸 칸 값이 화면에 그대로 보이는 정수인지. "<5"와 null(—)은 숨긴 값이라 셈과 순위에 넣지 않는다. */
+const isShown = (value) => Number.isInteger(value);
+const shownText = (value) => (value === null || value === undefined ? "—" : String(value));
+const SUMMARY_N = 3;
+
+/**
+ * 대시보드 요약: 많이 본 작품 Top 3.
+ * "많이 본"은 visits_with_dwell(그 작품을 인식한 구간이 한 번이라도 있었던 관람 수)로 센다.
+ * identifies(인식 보고 수)는 한 관람에서 여러 번 오르고, dwells(구간 수)는 재방문도 따로 세므로
+ * "몇 관람이 그 작품을 봤는가"와 다르다. 같으면 질문이 많은 쪽, 그다음 작품 ID 순이다.
+ * 숫자를 가리지 않는다. 이 값은 작품별 현황 표의 구간 − 재방문과 같고 그 표도 가리지 않으므로,
+ * 여기서만 <5로 바꿔도 표에서 그대로 계산된다. 작품 미정 줄과 0건은 뺀다.
+ */
+export function mostViewed(stats) {
+  return (stats.artworks || [])
+    .filter((a) => a.artwork_id && (a.visits_with_dwell || 0) > 0)
+    .map((a) => ({ artworkId: a.artwork_id, title: a.title_en || a.artwork_id,
+                   visits: a.visits_with_dwell, questions: a.questions || 0 }))
+    .sort((x, y) => y.visits - x.visits || y.questions - x.questions || x.artworkId.localeCompare(y.artworkId))
+    .slice(0, SUMMARY_N);
+}
+
+/**
+ * 대시보드 요약: 답하지 못한 질문이 많은 곳(작품 × 라벨 × 대상) Top 3.
+ * question_focus에 이미 공개한 칸(top_by_label, artwork_top의 top)만 쓴다. 두 곳의 칸은 서버의 같은
+ * 셈(_top_cell)이라 값이 같으므로 (작품, 라벨, 대상)으로 한 번만 센다. 질문 원문은 쓰지 않는다.
+ * 미답이 "<5"나 —(null)인 칸은 값을 모르는 칸으로 보고 순위에서 뺀다. 보이는 정수 미답이 1 이상인
+ * 칸만 줄 세운다. 그런 칸이 하나도 없으면 빈 목록이고 화면은 "기록이 적어 표시하지 않음"을 쓴다.
+ */
+export function unansweredTop(stats) {
+  const focus = stats.question_focus || {};
+  const titles = Object.fromEntries((stats.artworks || []).map((a) => [a.artwork_id, a.title_en]));
+  const cells = new Map();
+  const add = (label, cell) => {
+    const key = `${cell.artwork_id}|${label}|${cell.focus}`;
+    if (!cells.has(key)) cells.set(key, { label, ...cell });
+  };
+  Object.entries(focus.top_by_label || {}).forEach(([label, entries]) => entries.forEach((c) => add(label, c)));
+  (focus.artwork_top || []).forEach((card) => (card.top || [])
+    .forEach((c) => add(c.label, { artwork_id: card.artwork_id, ...c })));
+  const order = Object.keys(LABEL_HELP);
+  return [...cells.values()]
+    .filter((c) => isShown(c.unanswered) && c.unanswered > 0)
+    .sort((x, y) => y.unanswered - x.unanswered || (isShown(y.total) ? y.total : 0) - (isShown(x.total) ? x.total : 0)
+      || order.indexOf(x.label) - order.indexOf(y.label)
+      || `${x.artwork_id}|${x.focus}`.localeCompare(`${y.artwork_id}|${y.focus}`))
+    .slice(0, SUMMARY_N)
+    .map((c) => {
+      const labelName = helpFor("label", c.label).name;
+      const focusName = FOCUS_L1_HELP[c.focus] ? FOCUS_L1_HELP[c.focus].name : (c.focus_name || c.focus);
+      const title = titles[c.artwork_id] || c.artwork_id;
+      return { artworkId: c.artwork_id, title, label: c.label, labelName, focus: c.focus, focusName,
+               unanswered: c.unanswered, text: `${title} · ${labelName} · ${focusName} — 미답 ${c.unanswered}건` };
+    });
+}
+
+/**
+ * 대시보드 요약: 바로 볼 것. 기준을 넘은 것만 한 줄씩 돌려준다. 없으면 빈 목록이다.
+ * 분류 실패 비율은 질문 분류 탭의 알림과 같은 기준(UNCLASSIFIED_ALERT)이다.
+ */
+export function alertLines(stats) {
+  const lines = [];
+  const total = (stats.totals || {}).questions || 0;
+  const unclassified = ((stats.totals || {}).groups || {}).unclassified || 0;
+  if (total && unclassified / total >= UNCLASSIFIED_ALERT) {
+    lines.push(`분류 실패 ${percent(unclassified, total)}% (${unclassified}/${total}) — 분류 기준을 점검하세요`);
+  }
+  const noSource = (stats.artworks || []).filter((a) => ((a.outcomes || {}).no_source || 0) > 0);
+  if (noSource.length) {
+    // 작품 제목은 길어서 한 줄에 다 넣지 않는다. 작품별 숫자는 아래 작품별 현황 표의 "근거 없음" 열에 있다.
+    const n = noSource.reduce((sum, a) => sum + a.outcomes.no_source, 0);
+    lines.push(`근거 없이 답한 질문 ${n}건 (작품 ${noSource.length}곳) — 작품별 현황의 '근거 없음' 열을 확인하세요`);
+  }
+  const warnings = stats.warnings || [];
+  if (warnings.length) lines.push(`집계에서 뺀 기록 ${warnings.length}건 — 아래 경고를 확인하세요`);
+  return lines;
+}
+
+/** 질문 분류 탭의 라벨 순서. 질문 대상 집계는 작품 관심 라벨과 기타만 센다(server/focus_stats.collect). */
+export const FOCUS_LABELS = ["fact", "artist", "meaning", "context", "technique", "comparison", "other"];
+export const FOCUS_FOLD_ROWS = 5;
+
+/**
+ * "질문 라벨별 상위 대상"을 라벨마다 접는 줄의 요약.
+ * 라벨 전체 질문 수는 서버가 따로 내지 않는다. 그래서 새 합계를 만들지 않고, 표에 정확히 보이는 칸
+ * (정수)만 더해 "상위 대상 질문"으로 적는다. 숨긴 칸이 섞이면 "최소 N건", 모두 숨긴 칸이면 —다.
+ * 어느 것도 표에서 이미 더해 볼 수 있는 값이라 새로 드러나는 것이 없다.
+ * 가장 많은 대상은 서버 순서의 첫 칸이고, 그 칸의 전체 수가 숨긴 값이면 이름을 적지 않는다.
+ * 처음에 펼칠 라벨은 보이는 합이 가장 큰 라벨 하나다(같으면 앞 순서).
+ */
+export function labelFolds(stats) {
+  const focus = stats.question_focus || {};
+  const byLabel = focus.top_by_label || {};
+  const labels = [...FOCUS_LABELS, ...Object.keys(byLabel).filter((l) => !FOCUS_LABELS.includes(l))];
+  const folds = labels.map((label) => {
+    const entries = byLabel[label] || [];
+    const shownSum = entries.reduce((sum, r) => sum + (isShown(r.total) ? r.total : 0), 0);
+    const hidden = entries.some((r) => !isShown(r.total));
+    const count = !entries.length ? "0건" : !hidden ? `${shownSum}건` : shownSum ? `최소 ${shownSum}건` : "—";
+    const first = entries[0];
+    let topText = "";
+    if (first && isShown(first.total)) {
+      const focusName = FOCUS_L1_HELP[first.focus] ? FOCUS_L1_HELP[first.focus].name : (first.focus_name || first.focus);
+      // 작품은 표와 같은 ID로 적는다(영문 제목은 길어 한 줄 요약이 넘친다).
+      topText = ` · 가장 많은 대상: ${focusName}(${first.artwork_id}, ${first.total}) · 미답 ${shownText(first.unanswered)}`;
+    } else if (first) {
+      topText = " · 가장 많은 대상: 표시하지 않음(모두 5건 미만)";
+    }
+    const name = helpFor("label", label).name;
+    // 기록 없는 라벨은 흐리게 하지 않고 글로 알린다(색 대비를 지키고 색만으로 상태를 알리지 않게).
+    const detail = entries.length ? `상위 대상 질문 ${count}${topText}` : "기록 없음";
+    return { label, name, entries, empty: !entries.length, shownSum, open: false,
+             count, detail, text: `${name} ▸ ${detail}`,
+             head: entries.slice(0, FOCUS_FOLD_ROWS), rest: entries.slice(FOCUS_FOLD_ROWS) };
+  });
+  const best = folds.filter((f) => !f.empty).reduce((a, f) => (!a || f.shownSum > a.shownSum ? f : a), null);
+  if (best) best.open = true;
+  return folds;
+}
+
+/** 화면 테마. 기본은 원래의 어두운 테마이고, 밝은 테마는 운영자가 머리글 단추로 고른다. */
+export const THEME_KEY = "admin-theme";
+export function storedTheme(storage) {
+  try {
+    return storage && storage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
 /** 기간과 자료 종류로 집계를 받아 온다. fetch를 인자로 받아 시험에서 가짜를 넣는다. */
 export async function loadStats({ fromDay, toDay, sourceKind }, fetchImpl = fetch) {
   const query = new URLSearchParams({ from_day: fromDay, to_day: toDay, source_kind: sourceKind });
@@ -283,8 +413,24 @@ if (typeof document !== "undefined") {
     document.addEventListener("mouseout", (e) => { if (find(e) && document.activeElement !== find(e)) hideTip(); });
     document.addEventListener("focusin", (e) => { const t = find(e); if (t) showTip(t); else hideTip(); });
     document.addEventListener("focusout", (e) => { if (find(e)) hideTip(); });
-    document.addEventListener("click", (e) => { const t = find(e); if (t) { t.focus(); showTip(t); } });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
+    // 접는 줄(summary) 안의 이름을 눌렀을 때는 설명만 띄우고 줄을 여닫지 않는다.
+    document.addEventListener("click", (e) => {
+      const t = find(e);
+      if (!t) return;
+      if (t.closest("summary")) e.preventDefault();
+      t.focus();
+      showTip(t);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { hideTip(); return; }
+      // 접는 줄 안의 이름에서 Enter·Space는 마우스 클릭처럼 설명만 띄우고 줄을 여닫지 않는다.
+      // 줄(summary) 자체에 포커스가 있을 때는 그대로 여닫힌다.
+      const t = find(e);
+      if (t && t.closest("summary") && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        showTip(t);
+      }
+    });
     window.addEventListener("scroll", hideTip, true);
   }
 
@@ -297,8 +443,34 @@ if (typeof document !== "undefined") {
     return ms === null || ms === undefined ? "N/A" : `${(ms / 1000).toFixed(1)}초`;
   }
 
+  /** 대시보드 맨 위 요약 세 칸. 숫자는 위 순수 함수(mostViewed·unansweredTop·alertLines)가 정한다. */
+  function renderSummary() {
+    const viewed = mostViewed(stats);
+    const gaps = unansweredTop(stats);
+    const alerts = alertLines(stats);
+    const list = (items) => `<ol class="top">${items.join("")}</ol>`;
+    $("summary").innerHTML = `<div class="card pad sum-card">
+        <h2>많이 본 작품 Top 3</h2>
+        <p class="xs muted">그 작품을 인식한 관람 수 순, 같으면 질문이 많은 순</p>
+        ${viewed.length ? list(viewed.map((r) => `<li><span class="name">${esc(r.title)}</span>
+          — 관람 <b class="tnum">${esc(r.visits)}</b>건 <small class="muted">· 질문 ${r.questions}건</small></li>`))
+          : `<p class="xs muted sum-empty">인식 기록 없음</p>`}</div>
+      <div class="card pad sum-card">
+        <h2>답하지 못한 질문이 많은 곳</h2>
+        <p class="xs muted">작품 × 라벨 × 대상, 보이는 미답 수 순 · &lt;5·—는 순위에 넣지 않음</p>
+        ${gaps.length ? list(gaps.map((r) => `<li>${esc(r.title)} · ${tip("label", r.label, r.labelName)} ·
+          ${tip("focus", r.focus, r.focusName)} — 미답 <b class="tnum">${r.unanswered}</b>건</li>`))
+          : `<p class="xs muted sum-empty">기록이 적어 표시하지 않음</p>`}</div>
+      <div class="card pad sum-card">
+        <h2>바로 볼 것</h2>
+        ${alerts.length ? `<ul class="alerts">${alerts.map((line) =>
+            `<li><span class="alert-mark">확인</span> ${esc(line)}</li>`).join("")}</ul>`
+          : `<p class="sum-ok"><span class="ok-mark">정상</span> 특이 사항 없음</p>`}</div>`;
+  }
+
   function renderDashboard() {
     if (!stats) return;
+    renderSummary();
     const v = stats.visits;
     const f = stats.first_audio_ms;
     const t = stats.totals;
@@ -395,20 +567,31 @@ if (typeof document !== "undefined") {
         ["비교 문화권별 후속 질문", focus.region_followup_rates]]
         .map(([title, entries]) => [title, ["설정", "해당", "대상"], entries.map((r) => [r.value, r.numerator, r.n])]),
     ];
-    root.innerHTML = `<h2>질문 라벨별 상위 대상</h2>
-      <p class="details">${esc(focus.note)} · 분류 누락 ${esc(focus.unclassified_turns)}턴. &lt;5는 소수 건수, —는 숨긴 값을 추정할 수 있어 함께 가린 값입니다.</p>
-      <button id="download-focus" type="button">질문 대상 집계 JSON 저장</button>
-      ${Object.entries(focus.top_by_label).map(([label, entries]) => `<h3>${tip("label", label, label)}</h3>${
-        table(["작품", "대상", "전체", "미답", "판정 불가"],
-          entries.map((r) => [r.artwork_id, tgt(r.focus, r.focus_name || r.focus), r.total, r.unanswered, r.indeterminate]))}`).join("")}
-      <h2>별도 집계한 기타 대상</h2>
-      <p class="details">${esc(focus.note)}</p>
-      ${table(["라벨", "주제", "질문", "라벨 미답 합계"], focus.other_by_label.flatMap((r) =>
-        [[lab(r.label), "전체 기타 대상", null, r.unanswered],
-          ...r.topics.map((t) => [lab(r.label), t.topic, t.count, null]),
-          ...(r.remaining ? [[lab(r.label), "기타", r.remaining, null]] : [])]))}
-      ${cards.map(([title, head, rows]) => `<details><summary>${esc(title)}</summary>
-        <p class="details">${esc(focus.note)}</p>${table(head, rows)}</details>`).join("")}`;
+    // 라벨마다 접는 줄 하나. 처음에는 질문이 가장 많은 라벨만 펼친다(labelFolds). 숫자와 가림은 서버 값 그대로다.
+    const rowsOf = (entries) => entries.map((r) =>
+      [r.artwork_id, tgt(r.focus, r.focus_name || r.focus), r.total, r.unanswered, r.indeterminate]);
+    const head = ["작품", "대상", "전체", "미답", "판정 불가"];
+    const folds = labelFolds(stats).map((f) => {
+      const summary = `${tip("label", f.label, f.name)} ▸ ${esc(f.detail)}`;
+      const body = f.empty ? '<p class="xs muted">기록 없음</p>' : table(head, rowsOf(f.head)) + (f.rest.length
+        ? `<details class="more"><summary>더 보기 (${f.rest.length}개)</summary>${table(head, rowsOf(f.rest))}</details>` : "");
+      return `<details class="fold${f.empty ? " empty" : ""}"${f.open ? " open" : ""}>
+        <summary>${summary}</summary><div class="fold-body">${body}</div></details>`;
+    }).join("");
+    root.innerHTML = `<div class="focus-section">
+      <h2>질문 라벨별 상위 대상</h2>
+      <p class="details">${esc(focus.note)} · 분류 누락 ${esc(focus.unclassified_turns)}턴. &lt;5는 소수 건수, —는 숨긴 값을 추정할 수 있어 함께 가린 값입니다.
+        줄의 "상위 대상 질문"은 표에 정확히 보이는 칸만 더한 값이고, 숨긴 칸이 있으면 "최소"로 적습니다.</p>
+      <div class="folds">${folds}</div>
+      <details class="fold detail-group"><summary>자세한 집계</summary><div class="fold-body">
+        <h3>별도 집계한 기타 대상</h3>
+        ${table(["라벨", "주제", "질문", "라벨 미답 합계"], focus.other_by_label.flatMap((r) =>
+          [[lab(r.label), "전체 기타 대상", null, r.unanswered],
+            ...r.topics.map((t) => [lab(r.label), t.topic, t.count, null]),
+            ...(r.remaining ? [[lab(r.label), "기타", r.remaining, null]] : [])]))}
+        ${cards.map(([title, head, rows]) => `<details class="more"><summary>${esc(title)}</summary>${table(head, rows)}</details>`).join("")}
+        <button id="download-focus" class="secondary" type="button">질문 대상 집계 JSON 저장</button>
+      </div></details></div>`;
     $("download-focus").addEventListener("click", () => {
       const report = { source_kind: stats.source_kind, range: stats.range, question_focus: focus };
       const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
@@ -511,7 +694,26 @@ if (typeof document !== "undefined") {
     $("filters").hidden = tab === "onview";   // 기간·자료 종류는 켜기/끄기와 상관없다
   }
 
+  /** 밝은/어두운 테마. admin.html 머리의 짧은 스크립트가 처음 그리기 전에 같은 값을 붙여 깜빡임을 막는다. */
+  function applyTheme(theme) {
+    if (theme === "light") document.documentElement.dataset.theme = "light";
+    else delete document.documentElement.dataset.theme;
+    const button = $("theme-toggle");
+    // 이름은 늘 "밝은 테마"로 두고 켜짐은 aria-pressed로 알린다(눌린 단추는 CSS가 표시를 바꾼다).
+    button.setAttribute("aria-pressed", String(theme === "light"));
+  }
+
+  function bindTheme() {
+    applyTheme(storedTheme(window.localStorage));
+    $("theme-toggle").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      try { window.localStorage.setItem(THEME_KEY, next); } catch { /* 저장이 막혀도 이번 화면에는 적용한다 */ }
+      applyTheme(next);
+    });
+  }
+
   window.addEventListener("DOMContentLoaded", async () => {
+    bindTheme();
     $("from").value = $("to").value = localDay(today);
     $("nav-dashboard").addEventListener("click", () => showTab("dashboard"));
     $("nav-labels").addEventListener("click", () => showTab("labels"));

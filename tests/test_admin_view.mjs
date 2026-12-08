@@ -193,4 +193,99 @@ assert.deepEqual(admin.helpFor("focus", "chima_rock"), { name: "chima_rock" }, "
 const source = await (await import("node:fs/promises")).readFile(new URL("../static/admin.js", import.meta.url), "utf8");
 assert.ok(!/\[f\.note, stats\.note\]/.test(source) && !source.includes("${esc(f.note)}"), "고정 주의 문구를 그리지 않는다");
 
+// 16. 대시보드 요약: 많이 본 작품은 인식한 관람 수(visits_with_dwell) 순, 같으면 질문이 많은 순
+const viewedStats = { source_kind: "mock", artworks: [
+  { artwork_id: "A", title_en: "Alpha", visits_with_dwell: 7, identifies: 30, questions: 1 },
+  { artwork_id: "B", title_en: "Beta", visits_with_dwell: 9, identifies: 9, questions: 0 },
+  { artwork_id: "C", title_en: "Gamma", visits_with_dwell: 7, identifies: 7, questions: 4 },
+  { artwork_id: "D", title_en: "Delta", visits_with_dwell: 2, questions: 9 },
+  { artwork_id: "", visits_with_dwell: 50, questions: 3 },
+  { artwork_id: "E", title_en: "Eps", visits_with_dwell: 0, questions: 9 },
+] };
+assert.deepEqual(admin.mostViewed(viewedStats).map((r) => r.artworkId), ["B", "C", "A"],
+  "인식 보고 수가 아니라 관람 수로, 같으면 질문 많은 순, 작품 미정·0건은 뺀다");
+assert.equal(admin.mostViewed(viewedStats)[0].visits, 9);
+const visitorViewed = admin.mostViewed({ ...viewedStats, source_kind: "visitor",
+  artworks: [{ artwork_id: "D", visits_with_dwell: 2, questions: 9 }, { artwork_id: "F", visits_with_dwell: 3, questions: 1 },
+             { artwork_id: "G", visits_with_dwell: 5, questions: 0 }] });
+assert.deepEqual(visitorViewed.map((r) => [r.artworkId, r.visits]), [["G", 5], ["F", 3], ["D", 2]],
+  "작품별 현황 표처럼 가리지 않는다(구간−재방문으로 표에서 계산되므로 여기서만 가려도 소용없다)");
+assert.deepEqual(admin.mostViewed({ artworks: [] }), []);
+
+// 17. 답하지 못한 질문 Top 3: 보이는 정수 미답만 줄 세우고, 숨긴 값(<5, null)은 넣지 않는다
+const gapStats = { artworks: [{ artwork_id: "KHD_SSIREUM", title_en: "Wrestling" }], question_focus: {
+  top_by_label: {
+    meaning: [
+      { artwork_id: "KHD_SSIREUM", focus: "wrestlers", focus_name: "두 씨름꾼", total: 12, unanswered: 6, indeterminate: 0 },
+      { artwork_id: "JS_INWANG", focus: "chima_rock", focus_name: "치마바위", total: 20, unanswered: null, indeterminate: null },
+      { artwork_id: "JS_INWANG", focus: "whole", focus_name: "whole", total: 8, unanswered: "<5", indeterminate: 0 },
+    ],
+    fact: [
+      { artwork_id: "JS_INWANG", focus: "whole", focus_name: "whole", total: 9, unanswered: 6, indeterminate: 0 },
+      { artwork_id: "LA_DOGS", focus: "dog", focus_name: "개", total: 5, unanswered: 0, indeterminate: 5 },
+    ],
+  },
+  artwork_top: [{ artwork_id: "KHD_SSIREUM", questions: 12, unanswered: 6, top: [
+    { label: "meaning", focus: "wrestlers", focus_name: "두 씨름꾼", total: 12, unanswered: 6, indeterminate: 0 },
+    { label: "context", focus: "whole", focus_name: "whole", total: 7, unanswered: 5, indeterminate: 2 },
+  ] }],
+} };
+const gaps = admin.unansweredTop(gapStats);
+assert.deepEqual(gaps.map((r) => [r.artworkId, r.label, r.focus, r.unanswered]),
+  [["KHD_SSIREUM", "meaning", "wrestlers", 6], ["JS_INWANG", "fact", "whole", 6], ["KHD_SSIREUM", "context", "whole", 5]],
+  "같은 칸은 한 번만, 미답이 같으면 질문 많은 순, null·<5·0은 빠진다");
+assert.equal(gaps[0].text, "Wrestling · 의미 · 두 씨름꾼 — 미답 6건");
+assert.equal(gaps[1].text, "JS_INWANG · 사실 · 작품 전체 — 미답 6건", "제목이 없으면 ID, 공통 대상은 한국어 이름");
+assert.ok(!JSON.stringify(gaps).includes("text\":\"이 그림"), "질문 원문을 쓰지 않는다");
+const allHidden = { question_focus: { top_by_label: { meaning: [
+  { artwork_id: "X", focus: "whole", total: "<5", unanswered: "<5", indeterminate: null },
+  { artwork_id: "Y", focus: "whole", total: 30, unanswered: null, indeterminate: null }] } } };
+assert.deepEqual(admin.unansweredTop(allHidden), [], "보이는 미답이 없으면 빈 목록(화면은 '기록이 적어 표시하지 않음')");
+assert.deepEqual(admin.unansweredTop(stats()), [], "question_focus가 없어도 깨지지 않는다");
+
+// 18. 바로 볼 것: 기준을 넘은 것만 한 줄씩
+assert.deepEqual(admin.alertLines(stats()), ["근거 없이 답한 질문 1건 (작품 1곳) — 작품별 현황의 '근거 없음' 열을 확인하세요"]);
+const calm = stats();
+calm.artworks[0].outcomes.no_source = 0;
+assert.deepEqual(admin.alertLines(calm), [], "기준을 넘은 것이 없으면 빈 목록(화면은 '특이 사항 없음')");
+const noisy = { ...calm, warnings: ["깨진 줄", "start_bucket"],
+  totals: { questions: 10, groups: { interest: 5, unclassified: 5 } } };
+const noisyLines = admin.alertLines(noisy);
+assert.equal(noisyLines.length, 2);
+assert.ok(noisyLines[0].startsWith("분류 실패 50% (5/10)"), noisyLines[0]);
+assert.ok(noisyLines[1].includes("2건"), noisyLines[1]);
+assert.deepEqual(admin.alertLines({ ...calm, totals: { questions: 10, groups: { unclassified: 4 } } }), [],
+  "기준(UNCLASSIFIED_ALERT) 아래는 알리지 않는다");
+
+// 19. 라벨 접는 줄: 보이는 칸만 더하고, 숨긴 칸이 있으면 '최소', 모두 숨기면 —. 가장 많은 라벨 하나만 펼친다
+const folds = admin.labelFolds(gapStats);
+assert.deepEqual(folds.map((f) => f.label), admin.FOCUS_LABELS, "질문 대상 라벨 순서, 기록 없는 라벨도 줄이 있다");
+const meaningFold = folds.find((f) => f.label === "meaning");
+assert.equal(meaningFold.text, "의미 ▸ 상위 대상 질문 40건 · 가장 많은 대상: 두 씨름꾼(KHD_SSIREUM, 12) · 미답 6");
+const factFold = folds.find((f) => f.label === "fact");
+assert.equal(factFold.count, "14건");
+assert.deepEqual(folds.filter((f) => f.open).map((f) => f.label), ["meaning"], "가장 많은 라벨 하나만 펼친다");
+assert.ok(folds.find((f) => f.label === "artist").empty, "기록 없는 라벨은 비어 있다고 표시");
+assert.equal(folds.find((f) => f.label === "artist").count, "0건");
+assert.equal(folds.find((f) => f.label === "artist").text, "작가 ▸ 기록 없음", "빈 라벨은 흐림이 아니라 글로 알린다");
+const hiddenFolds = admin.labelFolds({ question_focus: { top_by_label: {
+  meaning: [{ artwork_id: "X", focus: "whole", total: 9, unanswered: null, indeterminate: null },
+            { artwork_id: "Y", focus: "whole", total: "<5", unanswered: "<5", indeterminate: 0 }],
+  fact: [{ artwork_id: "Z", focus: "whole", total: "<5", unanswered: "<5", indeterminate: null }] } } });
+const hm = hiddenFolds.find((f) => f.label === "meaning");
+assert.equal(hm.text, "의미 ▸ 상위 대상 질문 최소 9건 · 가장 많은 대상: 작품 전체(X, 9) · 미답 —",
+  "숨긴 칸은 더하지 않고 '최소'로, 숨긴 미답은 —");
+assert.equal(hiddenFolds.find((f) => f.label === "fact").text,
+  "사실 ▸ 상위 대상 질문 — · 가장 많은 대상: 표시하지 않음(모두 5건 미만)", "모두 숨긴 칸이면 합도 이름도 적지 않는다");
+const many = admin.labelFolds({ question_focus: { top_by_label: { fact: Array.from({ length: 8 }, (_, i) =>
+  ({ artwork_id: `A${i}`, focus: "whole", total: 20 - i, unanswered: 0, indeterminate: 0 })) } } })[0];
+assert.equal(many.head.length, admin.FOCUS_FOLD_ROWS, "펼치면 상위 5줄");
+assert.equal(many.rest.length, 3, "나머지는 '더 보기' 안에");
+
+// 20. 테마: 기본은 어두운 원래 테마, 저장값이 light일 때만 밝은 테마
+assert.equal(admin.storedTheme(null), "dark");
+assert.equal(admin.storedTheme({ getItem: () => null }), "dark");
+assert.equal(admin.storedTheme({ getItem: () => "light" }), "light");
+assert.equal(admin.storedTheme({ getItem: () => { throw new Error("blocked"); } }), "dark", "저장소가 막혀도 기본 테마");
+
 console.log("admin.js 검사 통과 (비율·N/A, 초 표기, 관심 분포 분모, 라벨 탭 재호출 없음, 쿼리·POST 본문)");

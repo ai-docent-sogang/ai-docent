@@ -3,14 +3,31 @@
      동작은 admin.js, API는 server/admin.py, 형식은 docs/api.md의 "운영 API" 절.
      style.css를 쓰지 않는다. 운영 화면과 관람객 화면의 모양을 섞지 않기 위함이다.
      모양은 ops-design 시안(Lovable)을 따르되 빌드 없이 이 파일 하나의 CSS로 옮겼다.
-     외부 글꼴·스크립트를 불러오지 않는다(관내 망에서도 열려야 한다). -->
+     외부 글꼴·스크립트를 불러오지 않는다(관내 망에서도 열려야 한다).
+     테마: 기본은 원래의 어두운 테마이고 바꾸지 않는다. 머리글의 "밝은 테마" 단추로 밝은 테마를 고르면
+     html에 data-theme="light"가 붙고 아래 [data-theme="light"] 블록이 변수만 덮어쓴다(localStorage에 기억).
+     밝은 테마만 이 서버가 직접 내주는 Pretendard(static/fonts/, 출처·라이선스는 static/fonts/README.md)를 쓴다. -->
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 도슨트 운영</title>
   <link rel="icon" href="data:,">
+  <script>
+    // 처음 그리기 전에 고른 테마를 붙인다(어두운 화면이 잠깐 보이는 깜빡임을 막는다). 단추 동작은 admin.js.
+    try { if (localStorage.getItem("admin-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}
+  </script>
   <style>
+    /* 밝은 테마 전용 글꼴. 이름을 "Pretendard Variable"로 두지 않는 까닭: 어두운 테마의 글꼴 목록에도 그 이름이
+       있어서, 같은 이름으로 내려받게 하면 어두운 테마 모양까지 바뀐다. */
+    @font-face {
+      font-family: "AdminPretendard";
+      font-weight: 45 920;
+      font-style: normal;
+      font-display: swap;
+      src: url("/static/fonts/PretendardVariable.woff2") format("woff2-variations"),
+           url("/static/fonts/PretendardVariable.woff2") format("woff2");
+    }
     :root {
       --radius: 8px;
       --background: oklch(0.19 0.002 106);
@@ -29,7 +46,44 @@
       --border: oklch(0.37 0 0);
       --input: oklch(0.42 0 0);
       --mono: ui-monospace, "SF Mono", Menlo, monospace;
+      --accent: var(--primary);
+      --accent-foreground: var(--primary-foreground);
     }
+    /* 밝은 테마. 강조색(--accent)은 채움·표시에만 쓰고 흰 바탕 글자로 쓰지 않는다(그 위 글자는 --foreground). */
+    [data-theme="light"] {
+      --background: #F8FAFC;
+      --foreground: #0F172A;
+      --card: #FFFFFF;
+      --primary: #1E3A5F;
+      --primary-foreground: #FFFFFF;
+      --secondary: #F1F5F9;
+      --muted: #F1F5F9;
+      --muted-foreground: #475569;
+      --destructive: #B91C1C;
+      --warning: #B45309;
+      --warning-soft: #FFFBEB;
+      --success: #15803D;
+      --success-soft: #F0FDF4;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --input: #64748B;
+      --accent: #D97706;
+      --accent-foreground: #0F172A;
+    }
+    [data-theme="light"] body {
+      font-family: "AdminPretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic",
+                   system-ui, sans-serif;
+    }
+    [data-theme="light"], [data-theme="light"] body { color-scheme: light; }
+    [data-theme="light"] input, [data-theme="light"] select { border-color: var(--input); background: var(--card); }
+    [data-theme="light"] .card { border-color: var(--border-strong); }
+    [data-theme="light"] .notice { border-color: var(--warning); }
+    [data-theme="light"] .cell0 { color: #64748B; }
+    [data-theme="light"] ul.onview li.off { background: var(--muted); }
+    [data-theme="light"] .tooltip { background: var(--card); border-color: var(--border-strong);
+                                    box-shadow: 0 4px 12px rgb(15 23 42 / 0.15); }
+    [data-theme="light"] nav button.on { border-bottom-color: var(--accent); }
+    [data-theme="light"] .alert-mark { background: var(--accent); color: var(--accent-foreground); }
     * { box-sizing: border-box; border-color: var(--border); }
     html, body { margin: 0; background: var(--background); color: var(--foreground);
                  font: 15px/1.6 Inter, "Pretendard Variable", Pretendard, -apple-system, system-ui, sans-serif;
@@ -165,15 +219,59 @@
     .top-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
     .top-card h2 { font-size: 16px; }
     ol.top { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+    /* 숫자 칸은 자릿수가 맞게 같은 폭 숫자를 쓴다. 어두운 테마는 원래 모양 그대로 두려고 밝은 테마에만 건다. */
+    [data-theme="light"] :is(.num, td, .tnum, .stat .value) { font-variant-numeric: tabular-nums; }
+
+    .head-row { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    .head-row > div { flex: 1; min-width: 0; }
+    button.secondary, .theme-toggle { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--card); color: var(--foreground); font: inherit; font-size: 13px; cursor: pointer; }
+    button.secondary:hover, .theme-toggle:hover { background: var(--secondary); }
+    .theme-toggle::before { content: "○ "; }
+    .theme-toggle[aria-pressed="true"]::before { content: "● "; color: var(--accent); }
+
+    /* 대시보드 맨 위 요약 세 칸 */
+    .summary { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+    .sum-card h2 { font-size: 16px; }
+    .sum-card .xs { margin-top: 4px; }
+    .sum-card .name { font-weight: 500; }
+    .sum-empty { margin-top: 12px; }
+    ul.alerts { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+    .alert-mark, .ok-mark { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 12px; font-weight: 600;
+      background: var(--warning-soft); color: var(--warning); }
+    .ok-mark { background: var(--success-soft); color: var(--success); }
+    .sum-ok { margin-top: 12px; font-size: 14px; }
+
+    /* 질문 라벨별 상위 대상: 라벨마다 접는 줄 */
+    .focus-section { padding: 20px; border-top: 1px solid var(--border); display: grid; gap: 12px; }
+    .focus-section h3 { font-size: 14px; font-weight: 600; margin: 4px 0 8px; }
+    .folds { display: grid; gap: 8px; }
+    details.fold { border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+    details.fold > summary { padding: 10px 14px; cursor: pointer; font-size: 14px; }
+    details.fold[open] > summary { border-bottom: 1px solid var(--border); }
+    details.fold.empty > summary { color: var(--muted-foreground); }
+    .fold-body { padding: 8px 0 12px; overflow-x: auto; }
+    .fold-body > h3, .fold-body > .details, .fold-body > button, .fold-body > .xs { margin-left: 20px; margin-right: 20px; }
+    details.more { margin: 8px 20px 0; }
+    details.more > summary { cursor: pointer; font-size: 13px; color: var(--muted-foreground); padding: 4px 0; }
+    details.detail-group > summary { font-weight: 600; }
+    details.detail-group button { margin-top: 12px; }
+
     .tip:focus-visible, .switch:focus-visible, nav button:focus-visible, button.primary:focus-visible, input:focus-visible,
-    select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    select:focus-visible, summary:focus-visible, button.secondary:focus-visible, .theme-toggle:focus-visible
+    { outline: 2px solid var(--primary); outline-offset: 2px; }
   </style>
 </head>
 <body>
 <header>
   <div class="wrap-page">
-    <h1>AI 도슨트 운영</h1>
-    <p class="sub">관내 운영자용 화면입니다 · 인증이 없으므로 공개 주소로 서버를 열 때는 쓰지 않습니다</p>
+    <div class="head-row">
+      <div>
+        <h1>AI 도슨트 운영</h1>
+        <p class="sub">관내 운영자용 화면입니다 · 인증이 없으므로 공개 주소로 서버를 열 때는 쓰지 않습니다</p>
+      </div>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">밝은 테마</button>
+    </div>
     <nav>
       <button id="nav-dashboard" type="button">대시보드</button>
       <button id="nav-labels" type="button">질문 분류</button>
@@ -200,6 +298,7 @@
   </div>
 
   <section id="tab-dashboard" class="stack">
+    <div class="summary" id="summary"></div>
     <div class="stats" id="stats"></div>
     <div class="notices" id="notices"></div>
 

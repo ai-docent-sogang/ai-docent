@@ -42,5 +42,17 @@ for kind, keys in expected.items():
 check("덩이 이름표와 설명표의 키가 같다", sorted(tables["names"]) == sorted(GROUPS))
 check("L1 설명표가 focus_catalog.L1과 같은 순서다", list(tables["focus"]) == list(focus_catalog.L1))
 
+# 밝은 테마 글꼴은 팀 규칙대로 라이선스·출처 URL·확인일·크레딧을 옆에 적어 둔다.
+fonts = ROOT / "static" / "fonts"
+readme = (fonts / "README.md").read_text(encoding="utf-8") if (fonts / "README.md").exists() else ""
+check("Pretendard 글꼴 파일과 OFL 라이선스가 있다",
+      (fonts / "PretendardVariable.woff2").exists() and "Open Font License" in
+      (fonts / "Pretendard-LICENSE.txt").read_text(encoding="utf-8"))
+check("글꼴 README에 출처 URL·버전·확인일·크레딧이 있다",
+      all(x in readme for x in ("https://github.com/orioncactus/pretendard", "v1.3.9", "확인일", "Kil Hyung-jin")))
+html = (ROOT / "static" / "admin.html").read_text(encoding="utf-8")
+check("어두운 테마(기본)는 내려받는 글꼴 이름과 겹치지 않는다",
+      'font-family: "AdminPretendard"' in html and "/static/fonts/PretendardVariable.woff2" in html)
+
 print(f"\n{'실패 ' + str(len(failures)) + '건' if failures else '모두 통과'}")
 sys.exit(1 if failures else 0)
