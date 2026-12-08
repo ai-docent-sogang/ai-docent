@@ -4,6 +4,7 @@ CSV를 수정하면 `tools/check_content.py`로 검사한 뒤 서버를 재시�
 """
 
 import csv
+from functools import cache
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -31,6 +32,23 @@ def load_comparisons(path=DATA_DIR / "comparisons.csv"):
         row["similarities"] = split_cell(row["similarities"], "|")
         row["differences"] = split_cell(row["differences"], "|")
     return rows
+
+
+@cache
+def _english_comparisons():
+    return {row["comparison_id"]: row for row in load_comparisons(DATA_DIR / "comparisons_EN.csv")}
+
+
+def comparison_display(pair):
+    """Return comparison metadata for the English visitor interface."""
+    if pair is None:
+        return {}
+    english = _english_comparisons().get(pair["comparison_id"], {})
+    if english.get("foreign_url") != pair.get("foreign_url"):
+        english = {}
+    return {field: english.get(field) or pair.get(field, "") for field in (
+        "foreign_title", "foreign_artist", "foreign_collection", "foreign_url",
+    )}
 
 
 def verified_comparisons(comparisons):

@@ -2,6 +2,8 @@
 import re
 import unicodedata
 
+from ..content import comparison_display
+
 # 추임새에 응답하지 않은 턴에도 자막용 마커가 들어올 수 있다.
 SAID_MARKUP = re.compile(r"<no speech>|\{pause\}|[\u200b\u200c\u200d\ufeff]")
 
@@ -60,13 +62,15 @@ def flush_said(state):
 # Live가 report_comparison을 생략한 턴은 자막에서 비교작을 찾는다.
 ARTICLES = {"the", "a", "an"}
 SHORT_TITLE_CHARS = 10
+KOREAN_PARTICLES = tuple(unicodedata.normalize("NFKD", particle) for particle in
+                         ("은", "는", "이", "가", "을", "를", "과", "와", "의", "도", "에서", "으로", "로"))
 
 
 def normalize_words(text):
     """표기를 정규화하고 제목을 단어 단위로 찾도록 양끝에 공백을 넣는다."""
     text = unicodedata.normalize("NFKD", text)
     text = "".join(ch for ch in text if not unicodedata.combining(ch)).lower()
-    words = [w for w in re.sub(r"[^a-z0-9]+", " ", text).split() if w not in ARTICLES]
+    words = [w for w in re.sub(r"[\W_]+", " ", text).split() if w not in ARTICLES]
     return " " + " ".join(words) + " "
 
 
@@ -103,12 +107,20 @@ def comparison_in_transcript(said, artwork_id, verified_comparisons):
     for cid, pair in verified_comparisons.items():
         if pair["artwork_id"] != artwork_id:
             continue
-        for variant in title_variants(pair["foreign_title"]):
+        display = comparison_display(pair)
+        variants = set(title_variants(pair["foreign_title"]) + title_variants(display["foreign_title"]))
+        artists = set(artist_words(pair["foreign_artist"]) + artist_words(display["foreign_artist"]))
+        for variant in variants:
             at = text.find(variant)
+            if at < 0 and re.search(r"[ᄀ-ᇿ]", variant):
+                for particle in KOREAN_PARTICLES:
+                    match_at = text.find(variant.rstrip() + particle + " ")
+                    if match_at >= 0 and (at < 0 or match_at < at):
+                        at = match_at
             if at < 0:
                 continue
             short = len(variant.strip()) < SHORT_TITLE_CHARS or len(variant.split()) < 2
-            if short and not any(f" {w} " in text for w in artist_words(pair["foreign_artist"])):
+            if short and not any(f" {w} " in text for w in artists):
                 continue
             found.append((at, cid))
     return min(found)[1] if found else ""

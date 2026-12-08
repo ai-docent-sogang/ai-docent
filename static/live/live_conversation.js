@@ -609,10 +609,10 @@ export function createLiveConversation({ handlers = {}, log, video, ...deps } = 
       }
     },
 
-    /** 글로 묻기. 보냈으면 true. 재연결 중이면 false(부른 쪽이 기존 방식으로 보낸다). */
+    /** 글로 묻기. 보냈으면 true, 재연결 중이면 false. */
     sendText(text) {
       const value = String(text || "").trim();
-      if (!value || !ready || closed || linkDown) return false;
+      if (!value || !ready || closed || linkDown || serverReconnecting) return false;
       if (!sendJson({ type: "text", text: value })) return false;
       player.stop(); // 새 질문이 앞 답변을 끊는다(말로 끊을 때와 같게).
       transcript?.typed(value);

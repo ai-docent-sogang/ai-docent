@@ -59,6 +59,7 @@ function renderMicState(muted, hint) {
 }
 function useTapToTalk() {
   live = null;
+  $("test-voice").hidden = $("replay").hidden = false;
   stream?.getAudioTracks().forEach(track => { track.enabled = false; });
   renderMicState(true, "TAP TO UNMUTE · TAP AGAIN TO SEND");
 }
@@ -147,6 +148,7 @@ async function startLive(conversation, session) {
   try {
     await conversation.open({ sessionId: session.session_id, profile, stream });
     live = conversation;
+    $("test-voice").hidden = $("replay").hidden = true;
     visitStore.save({ session_id: session.session_id, profile }); // 새로고침 뒤 잇기용 식별자만
     talkBtn.disabled = false;
     return true;
@@ -211,6 +213,7 @@ async function continueVisit() {
     });
     sessionId = ready.session_id || saved.session_id;
     live = conversation;
+    $("test-voice").hidden = $("replay").hidden = true;
     talkBtn.disabled = false;
   } catch (error) {
     // 기록은 continueSavedVisit이 지웠다. 첫 화면으로 돌아가 새 관람을 시작하게 한다.
@@ -261,6 +264,7 @@ function showScreen(id) {
 }
 function setStatus(text) { $("status").textContent = text; }
 function readReply(text) {
+  if (live) return;
   $("audio-status").textContent = "Preparing voice…";
   speak(text, {
     onStart: () => { $("audio-status").textContent = "Speaking…"; },
@@ -490,9 +494,12 @@ $("text-form").addEventListener("submit",async event=>{
   const text=$("text-input").value.trim();
   if(!text||!sessionId||busy)return;
   if(recorder?.state === "recording"){setStatus("Tap to mute and send your voice question first.");return;}
+  if (live && !live.sendText(text)) {
+    setStatus("Live voice is reconnecting. Send your question again when the guide is ready.");
+    return;
+  }
   $("text-input").value="";
-  if(live&&live.sendText(text))return; // FE1 Live 연결 (11/18): 글 질문도 Live로. 못 보내면 기존 방식
-  await sendTurn({text,frame:await captureFrame()});
+  if (!live) await sendTurn({text,frame:await captureFrame()});
 });
 async function sendTurn({audio,text,frame}){
   if(!sessionId||busy)return;
