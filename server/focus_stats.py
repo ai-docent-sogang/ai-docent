@@ -97,7 +97,6 @@ def collect(visits):
     other_gaps = Counter()
     other_artwork_cells = defaultdict(lambda: defaultdict(Counter))
     heatmap, gaps, crosstab, missing = Counter(), Counter(), Counter(), 0
-    styles = Counter()
     age_rates, lang_rates, region_rates = (defaultdict(lambda: [0, 0]) for _ in range(3))
     focus_visits = 0
 
@@ -142,8 +141,6 @@ def collect(visits):
             unanswered = "gap" in outcomes
             if unanswered:
                 gaps[(artwork,)] += 1
-            if label in GROUPS["interest"]:
-                styles[started.get("guide_style", "none"), label] += 1
             unknown = not unanswered and "unknown" in outcomes and "answered" not in outcomes
             if focus == "other":
                 other_topics[label][topic] += 1
@@ -207,7 +204,6 @@ def collect(visits):
         "artwork_gaps": artwork_gaps,
         "artwork_top": artwork_top,
         "label_focus": _matrix(crosstab, ("artwork_id", "label", "focus")),
-        "guide_style_labels": _matrix(styles, ("guide_style", "label"), lambda key: key[1] in hidden_labels),
         "age_question_rates": _rates(age_rates, hide_numerator=bool(hidden_labels)),
         "language_evidence_gap_rates": _rates(lang_rates, hide_numerator=bool(hidden_gap_artworks or hidden_labels),
                                              hide_denominator=bool(hidden_labels)),

@@ -282,7 +282,14 @@ def handsfree_instruction(profile, artworks, *, collect_focus=False):
            "This is for the museum's own records and never changes what you say.\n")
         +
         ((focus_instruction() + "\n") if collect_focus else "") +
-        "- Never read ids, labels, or function names aloud.\n"
+        ("- A deliberate pointing gesture is only a silent selection, never a question. "
+         "Do not narrate, acknowledge, or ask a follow-up merely because the visitor points. "
+         "On an actual visitor question, the question tool may return pointing_detail with a verified fact. "
+         "For questions like 'what is this?' or '이거 뭐야?', use that selected detail instead of guessing "
+         "from the camera. Explicit questions about other subjects take precedence. "
+         "Never mention the internal selection or tool.\n"
+         if os.environ.get("LIVE_POINTING_DETAIL", "").lower() == "on" else "")
+        + "- Never read ids, labels, or function names aloud.\n"
         "- When the visitor only makes a short backchannel or filler (for example \"mm-hmm\", \"yeah, I see\", "
         "\"uh-huh\"), talks to themselves, or talks with someone else, do not respond at all: produce no "
         "words. Never announce, explain, or describe that you are staying silent. "

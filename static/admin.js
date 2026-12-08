@@ -19,7 +19,7 @@ export const GROUP_NAMES = {
 
 // 라벨·덩이·대상 분류(L1)의 한국어 이름과 설명. 마우스를 올리거나 키보드로 고르거나 눌렀을 때 보인다.
 // 라벨 설명은 server/question_labels.py의 LABEL_GUIDE(모델이 보는 정의)를 옮긴 것이다. 그쪽 뜻이 바뀌면
-// 여기도 같이 고친다. 키가 LABELS·GROUPS·focus_catalog의 L1과 하나라도 어긋나면 tests/test_admin_help.py가 깨진다.
+// 여기도 같이 고친다. 키는 LABELS·GROUPS·focus_catalog의 L1과 같아야 한다.
 export const LABEL_HELP = {
   fact: { name: "사실", desc: "작품 자체의 확인할 수 있는 속성(제작 시기, 크기, 지정 문화유산, 재료, 소장처)을 묻는다.",
     example: "이 그림은 언제 그려졌어요?" },
@@ -268,7 +268,6 @@ export function topCards(stats) {
   return (focus.artwork_top || []).map((card) => ({
     artworkId: card.artwork_id,
     name: nameOf(card.artwork_id),
-    title: nameOf(card.artwork_id).title,
     questions: shown(card.questions),
     questionsMin: card.questions_min ?? null,
     unanswered: shown(card.unanswered),
@@ -276,7 +275,7 @@ export function topCards(stats) {
       const labelName = helpFor("label", r.label).name;
       const focusName = FOCUS_L1_HELP[r.focus] ? FOCUS_L1_HELP[r.focus].name : (r.focus_name || r.focus);
       return { label: r.label, labelName, focus: r.focus, focusName, total: shown(r.total),
-               unanswered: shown(r.unanswered), text: `${labelName} · ${focusName} — ${shown(r.total) === "—" ? "—" : `${shown(r.total)}건`}` };
+               unanswered: shown(r.unanswered) };
     }),
   }));
 }
@@ -298,7 +297,7 @@ export function mostViewed(stats) {
   const nameOf = nameIndex(stats);
   return (stats.artworks || [])
     .filter((a) => a.artwork_id && (a.visits_with_dwell || 0) > 0)
-    .map((a) => ({ artworkId: a.artwork_id, name: nameOf(a.artwork_id), title: nameOf(a.artwork_id).text,
+    .map((a) => ({ artworkId: a.artwork_id, name: nameOf(a.artwork_id),
                    visits: a.visits_with_dwell, questions: a.questions || 0 }))
     .sort((x, y) => y.visits - x.visits || y.questions - x.questions || x.artworkId.localeCompare(y.artworkId))
     .slice(0, SUMMARY_N);
@@ -334,10 +333,8 @@ export function unansweredTop(stats) {
     .map((c) => {
       const labelName = helpFor("label", c.label).name;
       const focusName = FOCUS_L1_HELP[c.focus] ? FOCUS_L1_HELP[c.focus].name : (c.focus_name || c.focus);
-      const name = nameOf(c.artwork_id);
-      const title = name.text;
-      return { artworkId: c.artwork_id, name, title, label: c.label, labelName, focus: c.focus, focusName,
-               unanswered: c.unanswered, text: `${title} · ${labelName} · ${focusName} — 미답 ${c.unanswered}건` };
+      return { artworkId: c.artwork_id, name: nameOf(c.artwork_id), label: c.label, labelName, focus: c.focus,
+               focusName, unanswered: c.unanswered };
     });
 }
 
@@ -398,8 +395,7 @@ export function labelFolds(stats) {
     const name = helpFor("label", label).name;
     // 기록 없는 라벨은 흐리게 하지 않고 글로 알린다(색 대비를 지키고 색만으로 상태를 알리지 않게).
     const detail = entries.length ? `상위 대상 질문 ${count}${topText}` : "기록 없음";
-    return { label, name, entries, empty: !entries.length, shownSum, open: false,
-             count, detail, text: `${name} ▸ ${detail}`,
+    return { label, name, empty: !entries.length, shownSum, open: false, detail,
              head: entries.slice(0, FOCUS_FOLD_ROWS), rest: entries.slice(FOCUS_FOLD_ROWS) };
   });
   const best = folds.filter((f) => !f.empty).reduce((a, f) => (!a || f.shownSum > a.shownSum ? f : a), null);
@@ -453,7 +449,6 @@ if (typeof document !== "undefined") {
 
   const today = new Date();
   const name = (map, key) => map[key] || key;
-  const chips = (items) => items.map((x) => `<span class="chip">${esc(x)}</span>`).join("");
   // 작품 이름 칩. 이미 이스케이프한 HTML을 받는다. 한글 제목은 고정폭 글꼴에서 벌어져 보여 본문 글꼴을 쓴다(.chip.aw).
   const htmlChips = (items) => items.map((x) => `<span class="chip aw">${x}</span>`).join("");
 
@@ -655,7 +650,6 @@ if (typeof document !== "undefined") {
 
   function renderFocusStats() {
     const root = $("focus-stats");
-    if (!root) return;
     const focus = stats.question_focus;
     if (!focus) { root.innerHTML = ""; return; }
     const table = (head, rows) => !rows.length ? '<p class="xs muted">기록 없음</p>' :
@@ -673,7 +667,6 @@ if (typeof document !== "undefined") {
       ["작품별 세부 대상", ["작품", "대상", "질문"], focus.artwork_focus.map((r) => [aw(r.artwork_id), tgt(r.focus), r.questions])],
       ["작품별 미답", ["작품", "미답"], focus.artwork_gaps.map((r) => [aw(r.artwork_id), r.questions])],
       ["의도와 대상", ["작품", "라벨", "대상", "질문"], focus.label_focus.map((r) => [aw(r.artwork_id), lab(r.label), tgt(r.focus), r.questions])],
-      ["해설 방식과 질문 라벨", ["방식", "라벨", "질문"], focus.guide_style_labels.map((r) => [r.guide_style, lab(r.label), r.questions])],
       ...[["연령대별 질문 관람", focus.age_question_rates],
         ["언어별 근거 부족 관람", focus.language_evidence_gap_rates],
         ["비교 문화권별 후속 질문", focus.region_followup_rates]]

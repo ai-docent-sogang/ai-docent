@@ -50,7 +50,6 @@ UI_LANGS = ("ko", "en", "unset")
 # 연령 별칭. child·adult는 10년 구간을 정할 수 없어 unset으로 둔다.
 AGE_ALIASES = {"teen": "10-19", "senior": "60+"}
 
-GUIDE_STYLES = ("chat", "quick", "deep", "none")
 COMPARE_REGIONS = ("north-america", "europe", "china", "japan", "none")
 AGE_BANDS = {"10-19": "teen", "20-29": "young_adult", "30-39": "young_adult",
              "40-49": "middle", "50-59": "middle", "60+": "senior"}
@@ -60,8 +59,7 @@ ANSWER_STATES = ("answered", "unanswered", "unknown")
 # 이벤트별 허용 필드는 설계 문서의 수집 항목과 일치시킨다.
 ALLOWED: dict[str, set[str]] = {
     "visit_start": {"start_bucket", "season_id", "gallery", "ui_lang", "mode", "model", "voice",
-                    "region", "age_group", "guide_style", "compare_region", "age_band", "text_consent"},
-    "settings_change": {"guide_style"},
+                    "region", "age_group", "compare_region", "age_band", "text_consent"},
     "artwork_identified": {"artwork_id", "via"},
     "artwork_unknown": {"via"},
     "question": {"artwork_id", "channel", "label", "outcome", "grounded", "first_audio_ms",
@@ -90,8 +88,6 @@ def _check(kind: str, fields: dict) -> dict:
         raise FieldNotAllowed(f"{kind}에 없는 칸: {sorted(extra)} (설계: docs/FE1/관람기록_설계.md)")
     if kind == "quality" and fields.get("issue") not in QUALITY_ISSUES:
         raise FieldNotAllowed(f"quality.issue는 {QUALITY_ISSUES} 중 하나여야 한다: {fields.get('issue')!r}")
-    if "guide_style" in fields and fields["guide_style"] not in GUIDE_STYLES:
-        raise FieldNotAllowed("Invalid guide_style")
     if kind == "visit_start":
         for name, values in (("compare_region", COMPARE_REGIONS),
                              ("age_band", (*AGE_BANDS.values(), "none"))):
@@ -360,11 +356,9 @@ def start(*, mode: str, model: str, voice: str, ui_lang: str = "en", profile=Non
     legacy = profile_fields(raw)
     age_band = AGE_BANDS.get(legacy["age_group"], "none")
     region = legacy["region"] if legacy["region"] in COMPARE_REGIONS else "none"
-    style = raw.get("guide_style")
     log.event("visit_start", start_bucket=start_bucket(clock()), season_id=_env("LIVE_VISIT_SEASON"),
               gallery=_env("LIVE_VISIT_GALLERY"), ui_lang=ui_lang_field(ui_lang), mode=mode, model=model, voice=voice,
               region=legacy["region"], compare_region=region, age_band=age_band,
-              guide_style=style if style in GUIDE_STYLES else "none",
               text_consent=unanswered_log.enabled() and raw.get("text_consent") is True
               and age_band in ("young_adult", "middle", "senior"))
     return log

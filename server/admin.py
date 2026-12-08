@@ -64,14 +64,9 @@ def admin_stats(from_day: str = "", to_day: str = "", source_kind: str = "team_r
     # 아무도 묻지 않은 작품도 콘텐츠 공백의 신호다. 0으로 채우지 않고 ID만 따로 알린다.
     out["artworks_without_records"] = sorted(set(artworks) - seen)
     # 관람 순서·전환·기록 없는 작품처럼 ID만 오는 곳에도 이름을 붙이도록 전체 작품의 제목을 함께 준다.
-    out["artwork_names"] = names()
+    out["artwork_names"] = {key: {"title_ko": value.get("title_ko", ""), "artist": value.get("artist", ""),
+                                  "title_en": value.get("title_en", "")} for key, value in sorted(artworks.items())}
     return out
-
-
-def names() -> dict:
-    """작품 ID → 한국어 제목·작가·영문 제목. 운영 화면은 한국어 제목과 작가를 보인다(title_en은 예전 화면 호환)."""
-    return {key: {"title_ko": value.get("title_ko", ""), "artist": value.get("artist", ""),
-                  "title_en": value.get("title_en", "")} for key, value in sorted(artworks.items())}
 
 
 @router.get("/api/admin/artworks")

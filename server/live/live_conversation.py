@@ -4,6 +4,7 @@
 화면에 보낼 결과는 to_browser 큐에 넣는다. 음성·프레임은 저장하지 않는다.
 """
 import asyncio
+import os
 import time
 from types import SimpleNamespace
 
@@ -62,7 +63,7 @@ class LiveConversation:
         # 느린 폰 전송이 Gemini 읽기를 막지 않게 소켓 중계가 이 큐를 따로 비운다.
         self.to_browser = asyncio.Queue()
         # 연결별 상태. 재연결 시 Gemini 세션만 바꾸고 현재 작품과 턴 정보를 유지한다.
-        self.state = {"pointing_locked": False, "pointing_pending": False, "pointing_artwork": "", "session": None, "handle": saved["handle"] if saved else None, "turn_open": False,
+        self.state = {"pointing_locked": False, "pointing_pending": False, "pointing_artwork": "", "pointing_detail": None, "session": None, "handle": saved["handle"] if saved else None, "turn_open": False,
                  "heard": "", "said": "",
                  "artwork_id": artwork_id, "comparison_id": "",
                  # 폰이 마지막으로 무언가 보낸 시각(죽은 연결 판단, handsfree)
@@ -146,16 +147,13 @@ class LiveConversation:
         if (question and question["personal_data"] is False and question["artwork_id"] in self.artworks
                 and question["label"] in (*GROUPS["interest"], "other")):
             self.vlog.unanswered(fields, heard)
-        self.state["question"] = None
 
-    def clear_question(self):
+    def finish_pending(self, *, completed=False):
+        """남은 질문을 기록하고 이번 턴의 질문 상태를 비운다. 연결이 끊기거나 관람이 끝날 때도 부른다."""
+        self.record_question(completed=completed)
         self.state["question"] = None
         self.state["label"] = self.state["outcome"] = self.state["heard"] = ""
         self.state["grounded"] = self.state["interrupted"] = False
-
-    def finish_pending(self):
-        self.record_question()
-        self.clear_question()
         self.state["heard_at"] = self.state["first_audio_at"] = self.state["speech_end_at"] = None
         self.state["channel"] = ""
 
@@ -169,10 +167,7 @@ class LiveConversation:
             # 한계: 추임새에 함수를 부르고 침묵하면 그 라벨이 다음 질문에 붙을 수 있다.
             # A completed audio response can have no output transcript. A silent tool turn cannot.
             if self.state["first_audio_at"] or self.state["interrupted"]:
-                self.record_question(completed=completed)
-                self.clear_question()
-                self.state["heard_at"] = self.state["first_audio_at"] = self.state["speech_end_at"] = None
-                self.state["channel"] = ""
+                self.finish_pending(completed=completed)
             return
         if (self.mode == "handsfree" and not self.state["comparison_called"]
                 and self.state["artwork_id"] in self.artworks):
@@ -190,12 +185,9 @@ class LiveConversation:
             artwork_id=self.state["artwork_id"], comparison_id=self.state["comparison_id"], reply=said))
         # 말을 한 턴은 모두 기록하되, 사실을 조회한 턴만 grounded=True다. 질문 수는 그 턴만 센다.
         # 라벨·결과는 Live가 보고한 값만 쓰고 답변 글에서 추론하지 않는다(docs/FE1/관람기록_설계.md).
-        self.record_question(completed=completed)
-        self.clear_question()
-        self.state["heard"] = self.state["said"] = self.state["comparison_id"] = ""
+        self.finish_pending(completed=completed)
+        self.state["said"] = self.state["comparison_id"] = ""
         self.state["comparison_called"] = False
-        self.state["heard_at"] = self.state["first_audio_at"] = self.state["speech_end_at"] = None
-        self.state["channel"] = ""
 
     def answer_tool_call(self, call, via="function"):
         """Live의 함수 호출 하나에 돌려줄 결과를 만들고, 폰에 알릴 것이 있으면 줄에 넣는다."""
@@ -210,6 +202,8 @@ class LiveConversation:
             found = self.artworks.get(artwork_id)
             if found is None:
                 # unknown이거나 목록 밖의 값. 지금 작품을 지우지 않는다(잠깐 다른 곳을 비춘 경우).
+                self.state["pointing_verified"] = None
+                self.state["pointing_live_hint"] = None
                 self.vlog.event("artwork_unknown", via=via)
                 return {"artwork_id": UNKNOWN,
                         "instruction": "You cannot tell which painting is in view. Do not describe any "
@@ -217,10 +211,20 @@ class LiveConversation:
             # 인식 직후 기본 설명은 작품마다 한 번만 한다(같은 작품을 다시 비춰도 반복하지 않는다).
             # 다른 작품을 보다가 돌아온 경우에만 한 문장으로 반긴다(잠깐 시선을 돌린 경우는 조용히 기다린다).
             previous = self.state["artwork_id"]
+            if previous != artwork_id:
+                self.state["pointing_detail"] = None
+                self.state["pointing_verified"] = None
+                self.state["pointing_live_hint"] = None
             introduced = artwork_id in self.introduced
             returned = introduced and bool(previous) and previous != artwork_id
             self.introduced.add(artwork_id)
             self.state["artwork_id"] = artwork_id
+            if (via == "function" and not self.state["pointing_locked"]
+                    and os.environ.get("LIVE_POINTING_DETAIL_V7", "").lower() == "on"):
+                self.state["pointing_live_hint"] = {"artwork_id": artwork_id, "at": time.monotonic()}
+                print(f"[Pointing Detail] artwork_context=LIVE_HINT artwork={artwork_id}", flush=True)
+            if via == "recognizer":
+                self.state["pointing_verified"] = {"artwork_id": artwork_id, "at": time.monotonic()}
             self.vlog.event("artwork_identified", artwork_id=artwork_id, via=via)
             self.save_resume()
             used = list(self.visit.used_comparison_ids)
@@ -293,7 +297,7 @@ class LiveConversation:
             return {"ok": True}
         if call.name in ("classify_question", "lookup_facts", "report_question"):
             label = normalize_label(args.get("label"))
-            old = self.state["question"]
+            old = self.state.get("question")
             artwork_id = self.state["artwork_id"]
             if old is None or old["artwork_id"] != artwork_id or call.name == "classify_question":
                 old = self.state["question"] = {
@@ -316,10 +320,20 @@ class LiveConversation:
             self.state["label"] = old["label"]
             if call.name != "classify_question":
                 self.state["outcome"] = normalize_outcome(args.get("outcome"))
+            # 가리킨 세부 오브제(#52)는 실제 질문 도구에만 붙인다. 분류만 하는 호출에는 주지 않는다.
+            selected = self.state.get("pointing_detail")
+            detail = ({"pointing_detail": selected,
+                       "pointing_note": "Use this target for a visitor's deictic question (this / that / 여기 / 이거). "
+                       "An explicit question about something else takes precedence. Answer only after a question."}
+                      if call.name != "classify_question" and selected
+                      and selected["artwork_id"] == self.state["artwork_id"]
+                      and not self.state.get("pointing_pending") else {})
+            if detail:
+                print(f"[Pointing Detail] question_lookup target={selected['target']}", flush=True)
             if call.name != "lookup_facts":
                 if call.name == "report_question" and self.mode == "handsfree":
                     self.state["grounded"] = True
-                return {"ok": True}
+                return {"ok": True, **detail}
             found = (None if self.state["pointing_locked"] and not self.state["pointing_artwork"]
                      else self.artworks.get(self.state["artwork_id"]))
             if found is None:
@@ -327,7 +341,7 @@ class LiveConversation:
                 return {"ok": False, "error": "No artwork is identified yet. Do not answer about any "
                                               "painting. Look at the camera and call report_current_artwork."}
             self.state["grounded"] = True
-            return {"ok": True, "facts": build_artwork_context(found),
+            return {"ok": True, "facts": build_artwork_context(found), **detail,
                     "note": "These facts are for this question only. Call lookup_facts again for the next one."}
         return {"ok": False, "error": f"unknown function {call.name}"}
 
