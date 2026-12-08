@@ -4,6 +4,7 @@
 화면에 보낼 결과는 to_browser 큐에 넣는다. 음성·프레임은 저장하지 않는다.
 """
 import asyncio
+import os
 import time
 from types import SimpleNamespace
 
@@ -60,7 +61,7 @@ class LiveConversation:
         # 느린 폰 전송이 Gemini 읽기를 막지 않게 소켓 중계가 이 큐를 따로 비운다.
         self.to_browser = asyncio.Queue()
         # 연결별 상태. 재연결 시 Gemini 세션만 바꾸고 현재 작품과 턴 정보를 유지한다.
-        self.state = {"pointing_locked": False, "pointing_pending": False, "pointing_artwork": "", "session": None, "handle": saved["handle"] if saved else None, "turn_open": False,
+        self.state = {"pointing_locked": False, "pointing_pending": False, "pointing_artwork": "", "pointing_detail": None, "session": None, "handle": saved["handle"] if saved else None, "turn_open": False,
                  "heard": "", "said": "",
                  "artwork_id": artwork_id, "comparison_id": "",
                  # 폰이 마지막으로 무언가 보낸 시각(죽은 연결 판단, handsfree)
@@ -169,6 +170,8 @@ class LiveConversation:
             found = self.artworks.get(artwork_id)
             if found is None:
                 # unknown이거나 목록 밖의 값. 지금 작품을 지우지 않는다(잠깐 다른 곳을 비춘 경우).
+                self.state["pointing_verified"] = None
+                self.state["pointing_live_hint"] = None
                 self.vlog.event("artwork_unknown", via=via)
                 return {"artwork_id": UNKNOWN,
                         "instruction": "You cannot tell which painting is in view. Do not describe any "
@@ -176,10 +179,20 @@ class LiveConversation:
             # 인식 직후 기본 설명은 작품마다 한 번만 한다(같은 작품을 다시 비춰도 반복하지 않는다).
             # 다른 작품을 보다가 돌아온 경우에만 한 문장으로 반긴다(잠깐 시선을 돌린 경우는 조용히 기다린다).
             previous = self.state["artwork_id"]
+            if previous != artwork_id:
+                self.state["pointing_detail"] = None
+                self.state["pointing_verified"] = None
+                self.state["pointing_live_hint"] = None
             introduced = artwork_id in self.introduced
             returned = introduced and bool(previous) and previous != artwork_id
             self.introduced.add(artwork_id)
             self.state["artwork_id"] = artwork_id
+            if (via == "function" and not self.state["pointing_locked"]
+                    and os.environ.get("LIVE_POINTING_DETAIL_V7", "").lower() == "on"):
+                self.state["pointing_live_hint"] = {"artwork_id": artwork_id, "at": time.monotonic()}
+                print(f"[Pointing Detail] artwork_context=LIVE_HINT artwork={artwork_id}", flush=True)
+            if via == "recognizer":
+                self.state["pointing_verified"] = {"artwork_id": artwork_id, "at": time.monotonic()}
             self.vlog.event("artwork_identified", artwork_id=artwork_id, via=via)
             self.save_resume()
             used = list(self.visit.used_comparison_ids)
@@ -235,9 +248,17 @@ class LiveConversation:
             # 관람객이 무엇을 물었는지만 기록한다. 질문 원문은 어디에도 남기지 않는다.
             self.state["label"] = normalize_label(args.get("label"))
             self.state["outcome"] = normalize_outcome(args.get("outcome"))
+            selected = self.state.get("pointing_detail")
+            detail = ({"pointing_detail": selected,
+                       "pointing_note": "Use this target for a visitor's deictic question (this / that / 여기 / 이거). "
+                       "An explicit question about something else takes precedence. Answer only after a question."}
+                      if selected and selected["artwork_id"] == self.state["artwork_id"]
+                      and not self.state.get("pointing_pending") else {})
+            if detail:
+                print(f"[Pointing Detail] question_lookup target={selected['target']}", flush=True)
             if call.name == "report_question":
                 self.state["grounded"] = True    # per_artwork: 사실은 이미 줬고, 보고가 질문의 표시다
-                return {"ok": True}
+                return {"ok": True, **detail}
             found = (None if self.state["pointing_locked"] and not self.state["pointing_artwork"]
                      else self.artworks.get(self.state["artwork_id"]))
             if found is None:
@@ -245,7 +266,7 @@ class LiveConversation:
                 return {"ok": False, "error": "No artwork is identified yet. Do not answer about any "
                                               "painting. Look at the camera and call report_current_artwork."}
             self.state["grounded"] = True
-            return {"ok": True, "facts": build_artwork_context(found),
+            return {"ok": True, "facts": build_artwork_context(found), **detail,
                     "note": "These facts are for this question only. Call lookup_facts again for the next one."}
         return {"ok": False, "error": f"unknown function {call.name}"}
 
