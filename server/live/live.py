@@ -361,7 +361,9 @@ async def live(ws: WebSocket):
                     result = conversation.answer_tool_call(call, via)
                     print(f"[live] 함수 {call.name}"
                           f" → {result.get('artwork_id') or result.get('comparison_id') or result.get('error', '')}"[:200])
-                    responses.append(types.FunctionResponse(id=call.id, name=call.name, response=result))
+                    scheduling = "SILENT" if call.name == "report_question_evidence" else None
+                    responses.append(types.FunctionResponse(
+                        id=call.id, name=call.name, response=result, scheduling=scheduling))
                 if responses:
                     await session.send_tool_response(function_responses=responses)
             activity = getattr(m, "voice_activity", None)

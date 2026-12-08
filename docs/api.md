@@ -145,6 +145,7 @@
 - 응답은 세션 내내 한국어입니다. 질문 언어나 `profile.language`와 상관없습니다(`server/live/live_context.py` `RESPONSE_LANGUAGE_RULE`, 12/2 결정).
 - `report_comparison(comparison_id)`는 지금 작품의 검증된 비교쌍만 받습니다. 아니면 거절하고 쓸 수 있는 ID를 돌려줍니다.
 - 질문마다 `lookup_facts(label, outcome)`로 그 작품의 사실을 받습니다(`LIVE_FACTS=per_question`, 기본). 조회한 턴이 질문으로 집계됩니다. `per_artwork`면 작품을 보고할 때 사실을 한 번에 주고 `report_question`으로 질문을 보고합니다.
+- 관람 기록을 켜면 질문 대상은 사실 조회나 질문 보고에 함께 담습니다. 답변 음성이 시작된 뒤 같은 턴에서 들어온 `report_question_evidence`로 근거와 답변 여부를 기록합니다. 근거 보고가 생략되면 해당 값은 `unknown`입니다.
 - 운영 페이지에서 끈 작품은 연결마다 목록에서 빠집니다.
 
 ### 서버 설정 (`.env`, 모두 선택)

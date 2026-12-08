@@ -286,8 +286,8 @@ class LiveConversation:
                     "differences": pair["differences"]}
         if call.name == "report_question_evidence":
             question = self.state["question"]
-            if question is None:
-                return {"ok": False}
+            if question is None or not (self.state["first_audio_at"] or self.state["said"]):
+                return {"ok": False, "instruction": "Speak the answer before reporting its evidence."}
             value = args.get("evidence")
             question["evidence"] = value if value in ("sufficient", "insufficient") else "unknown"
             can_answer = args.get("can_answer")
@@ -295,11 +295,11 @@ class LiveConversation:
             personal_data = args.get("personal_data")
             question["personal_data"] = personal_data if type(personal_data) is bool else None
             return {"ok": True}
-        if call.name in ("classify_question", "lookup_facts", "report_question"):
+        if call.name in ("lookup_facts", "report_question"):
             label = normalize_label(args.get("label"))
             old = self.state.get("question")
             artwork_id = self.state["artwork_id"]
-            if old is None or old["artwork_id"] != artwork_id or call.name == "classify_question":
+            if old is None or old["artwork_id"] != artwork_id:
                 old = self.state["question"] = {
                     "artwork_id": artwork_id, "label": label, "classified": label != "unknown",
                     "focus": "other", "focus_level": "other", "focus_db": False,
@@ -318,14 +318,13 @@ class LiveConversation:
                 else:
                     old.pop("topic", None)
             self.state["label"] = old["label"]
-            if call.name != "classify_question":
-                self.state["outcome"] = normalize_outcome(args.get("outcome"))
-            # 가리킨 세부 오브제(#52)는 실제 질문 도구에만 붙인다. 분류만 하는 호출에는 주지 않는다.
+            self.state["outcome"] = normalize_outcome(args.get("outcome"))
+            # 가리킨 세부 오브제(#52)는 실제 질문 도구의 응답에 붙인다.
             selected = self.state.get("pointing_detail")
             detail = ({"pointing_detail": selected,
                        "pointing_note": "Use this target for a visitor's deictic question (this / that / 여기 / 이거). "
                        "An explicit question about something else takes precedence. Answer only after a question."}
-                      if call.name != "classify_question" and selected
+                      if selected
                       and selected["artwork_id"] == self.state["artwork_id"]
                       and not self.state.get("pointing_pending") else {})
             if detail:

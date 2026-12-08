@@ -148,11 +148,11 @@ def live_config(art, profile, used_ids, comparisons, *, collect_focus=False):
     )
 
 
-def _question_declaration(lookup=None, *, collect_focus=False, name=None):
+def _question_declaration(lookup=None, *, collect_focus=False):
     """질문마다 부르는 도구. per_question이면 사실 조회 창구, per_artwork이면 기록 보고다."""
     lookup = LIVE_FACTS == "per_question" if lookup is None else lookup
     return types.FunctionDeclaration(
-        name=name or ("lookup_facts" if lookup else "report_question"),
+        name="lookup_facts" if lookup else "report_question",
         description=(
             "Call once per visitor question, before you answer. Report how you classified the question "
             + ("and get the verified facts for the current artwork; answer only from the result."
@@ -174,13 +174,14 @@ def _question_declaration(lookup=None, *, collect_focus=False, name=None):
 def _evidence_declaration():
     return types.FunctionDeclaration(
         name="report_question_evidence",
-        description=("After reading the verified facts, report whether they support the answer to the "
-                     "core question. If the facts lack the answer or the planned response only addresses "
-                     "part of the question, say so here. Call for the current question before speech."),
+        behavior=types.Behavior.NON_BLOCKING,
+        description=("After the last word of your spoken answer, silently record whether the verified "
+                     "facts supported the visitor's core question and whether you actually answered it. "
+                     "Finish speaking before calling. Do not speak again after the call."),
         parameters=types.Schema(type=types.Type.OBJECT, required=["evidence"], properties={
             "evidence": types.Schema(type=types.Type.STRING, enum=["sufficient", "insufficient", "unknown"]),
             "can_answer": types.Schema(type=types.Type.BOOLEAN,
-                                       description="False if you will not give the requested core answer"),
+                                       description="False if the spoken reply did not answer the core question"),
             "personal_data": types.Schema(type=types.Type.BOOLEAN,
                                           description="True if the question includes any name identifying a visitor, address, contact details or other personal information. If unsure, omit."),
         }))
@@ -191,11 +192,10 @@ def focus_options(artwork_id):
 
 
 def focus_instruction():
-    return ("For a classified question, report the requested focus using current artwork options. "
-            "If classify_question is available, report the artwork question as soon as you understand "
-            "it, even if no fact lookup is possible or needed. This does not fetch facts. "
-            "After reading the facts, call report_question_evidence before speaking. "
-            "Check evidence for what the visitor actually asked, not merely whether the topic appears. "
+    return ("Use the current artwork options for the question's focus. After you finish speaking an "
+            "answer to a question you looked up or reported, call report_question_evidence once before "
+            "ending your turn. Report whether you answered the visitor's actual question from the "
+            "verified facts. Do not speak again after this call. "
             "Never put names, locations or visitor details in tool arguments.")
 
 
@@ -221,8 +221,6 @@ def handsfree_tools(artworks, verified_comparisons, *, collect_focus=False):
                     description="A comparison_id from the current artwork's comparison options."),
             })),
         _question_declaration(collect_focus=collect_focus),
-        *([_question_declaration(lookup=False, collect_focus=True, name="classify_question")]
-          if collect_focus and LIVE_FACTS == "per_question" else []),
         *([_evidence_declaration()] if collect_focus else []),
     ])]
 

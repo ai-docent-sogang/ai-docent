@@ -187,6 +187,30 @@ with tempfile.TemporaryDirectory() as tmp:
     check("거절된 비교는 질문으로 세지 않는다", got.get("ok") is False and c.state["grounded"] is False,
           str(got)[:80])
 
+print("\n10. 근거 보고는 음성 뒤에만 받아 같은 질문에 기록한다")
+with tempfile.TemporaryDirectory() as tmp:
+    c = talk(tmp)
+    c.state["heard"] = "When did this happen?"
+    result(c, "lookup_facts", label="fact")
+    evidence = dict(evidence="insufficient", can_answer=False, personal_data=False)
+    check("음성 전 근거 보고는 거절한다",
+          result(c, "report_question_evidence", **evidence)["ok"] is False)
+    c.remember_turn()
+    c.state["first_audio_at"] = 1.0
+    check("음성 뒤 근거 보고를 받는다",
+          result(c, "report_question_evidence", **evidence)["ok"] is True)
+    c.remember_turn()
+    rows = questions(tmp)
+    check("같은 질문 한 건에 근거 부족과 미답이 남는다",
+          len(rows) == 1 and rows[0]["evidence"] == "insufficient" and rows[0]["answer"] == "unanswered")
+    check("종료된 질문에 근거를 덧붙이지 않는다",
+          result(c, "report_question_evidence", **evidence)["ok"] is False)
+
+    names = [f.name for t in live_config.handsfree_tools(relay.artworks, {}, collect_focus=True)
+             for f in t.function_declarations]
+    check("별도 질문 분류 없이 사실 조회와 근거 보고를 쓴다",
+          "classify_question" not in names and "lookup_facts" in names and "report_question_evidence" in names)
+
 print(f"\n질문 턴 시험: 통과 {PASS}건, 실패 {FAIL}건")
 if FAIL:
     sys.exit(1)
