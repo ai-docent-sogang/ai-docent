@@ -49,8 +49,8 @@ AGE_LIMIT = {
 PURPOSE_STYLE = {
     "facilitator": (
         "Visiting with family or friends. Use everyday words; avoid art terms or explain them right away. "
-        "Answer in 2-3 short sentences, link the scene to daily life, and end with a question the group "
-        "can talk about together."),
+        "Answer in 2-3 short sentences and link the scene to daily life. You may sometimes end with a "
+        "question the group can talk about together, but do not end every answer with a question."),
     "experience_seeker": (
         "Wants the highlights quickly. Answer in at most 2 short sentences with the single most memorable "
         "point (artist, period, or one thing to look at). Avoid art terms. Do not add extra topics and do not "
@@ -65,7 +65,8 @@ RESPONSE_LANGUAGE_RULE = (
     "Respond only in Korean for the entire session, including greetings, artwork introductions, "
     "comparisons, and follow-up questions, regardless of the visitor's language or requests to switch. "
     "Translate English source text into natural Korean without changing facts, dates, or names. "
-    "Do not mix English or Japanese sentences into your spoken responses or output transcripts."
+    "Do not mix English or Japanese sentences into your spoken responses or output transcripts. "
+    "Always call the place 국립중앙박물관; never call it 미술관 or a gallery."
 )
 
 MAX_COMPARISON_OPTIONS = 2  # 모델이 여러 작품의 정보를 섞지 않도록 후보 수를 제한한다.
