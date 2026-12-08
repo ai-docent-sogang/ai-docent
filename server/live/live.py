@@ -12,6 +12,7 @@ import asyncio
 import base64
 import binascii
 import json
+import os
 import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -331,6 +332,11 @@ async def live(ws: WebSocket):
                         if found in conversation.artworks:
                             call.args = {"artwork_id": found}
                             via = "recognizer"
+                    # A spoken question may arrive while the selected frame is being recognized.
+                    if (call.name in ("lookup_facts", "report_question", "report_current_artwork")
+                            and state["pointing_pending"] and pointing.task is not None
+                            and os.environ.get("LIVE_POINTING_DETAIL", "").lower() == "on"):
+                        await asyncio.shield(pointing.task)
                     result = conversation.answer_tool_call(call, via)
                     print(f"[live] 함수 {call.name}({json.dumps(call.args or {}, ensure_ascii=False)})"
                           f" → {result.get('artwork_id') or result.get('comparison_id') or result.get('error', '')}"[:200])
