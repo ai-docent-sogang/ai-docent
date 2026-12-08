@@ -155,7 +155,17 @@
     .switch[aria-checked="true"] { background: var(--success); }
     .switch[aria-checked="true"]::after { left: 24px; }
     .switch:disabled { opacity: .5; cursor: wait; }
-    .switch:focus-visible, nav button:focus-visible, button.primary:focus-visible, input:focus-visible,
+    /* 라벨·덩이·대상 이름의 설명. 상자는 하나이고 admin.js가 위치를 잡는다(표의 스크롤 상자에 잘리지 않게). */
+    .tip { border-bottom: 1px dotted var(--muted-foreground); cursor: help; }
+    .tooltip { position: fixed; z-index: 10; max-width: min(320px, calc(100vw - 16px)); padding: 8px 12px;
+               border: 1px solid var(--border); border-radius: 8px; background: var(--secondary);
+               color: var(--foreground); font-size: 13px; line-height: 1.5; white-space: normal;
+               box-shadow: 0 4px 12px #0008; pointer-events: none; }
+    .tooltip .ex { display: block; margin-top: 4px; color: var(--muted-foreground); }
+    .top-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+    .top-card h2 { font-size: 16px; }
+    ol.top { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+    .tip:focus-visible, .switch:focus-visible, nav button:focus-visible, button.primary:focus-visible, input:focus-visible,
     select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   </style>
 </head>
@@ -167,6 +177,7 @@
     <nav>
       <button id="nav-dashboard" type="button">대시보드</button>
       <button id="nav-labels" type="button">질문 분류</button>
+      <button id="nav-top" type="button">작품별 질문 Top 3</button>
       <button id="nav-onview" type="button">작품 켜기/끄기</button>
     </nav>
   </div>
@@ -235,6 +246,14 @@
     </div>
   </section>
 
+  <section id="tab-top" class="stack" hidden>
+    <div class="card pad">
+      <h2>작품별 질문 Top 3</h2>
+      <p class="details" id="top-note" style="margin-top:8px"></p>
+    </div>
+    <div class="top-cards" id="top-cards"></div>
+  </section>
+
   <section id="tab-onview" class="stack" hidden>
     <div class="notices"><div class="notice" id="onview-note"></div></div>
     <div class="card">
@@ -252,6 +271,7 @@
     </div>
   </section>
 </main>
+<div id="tooltip" class="tooltip" aria-hidden="true" hidden></div>
 <script type="module" src="/static/admin.js"></script>
 </body>
 </html>

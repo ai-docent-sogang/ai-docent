@@ -70,6 +70,121 @@ class VisitorFocusTests(unittest.TestCase):
         self.assertIsNone(report["artwork_gaps"][0]["questions"])
         self.assertIsNone(report["language_evidence_gap_rates"][0]["numerator"])
 
+    def test_artwork_top_orders_by_count_then_unanswered_and_masks_like_other_tables(self):
+        start = dict(event="visit_start", age_band="middle")
+        def question(artwork, label, focus, gap=False):
+            return dict(event="question", artwork_id=artwork, label=label, classified=True, focus=focus,
+                        evidence="insufficient" if gap else "sufficient",
+                        answer="unknown" if gap else "answered")
+        plan = ([question("KHD_SEODANG", "meaning", "crying_student")] * 6
+                + [question("KHD_SEODANG", "fact", "teacher")] * 5
+                + [question("KHD_SEODANG", "context", "teacher", gap=True)] * 5)
+        # 같은 관람·작품·라벨·대상을 두 번 물어도 1건이다.
+        visits = {key: [start, row, row] for key, row in enumerate(plan)}
+        report = focus_stats.collect(visits)
+        card, = report["artwork_top"]
+        self.assertEqual(card["artwork_id"], "KHD_SEODANG")
+        # 5건 동률이면 라벨 순서(fact가 앞)보다 미답이 많은 context가 먼저다.
+        self.assertEqual([(r["label"], r["focus"], r["total"], r["unanswered"]) for r in card["top"]],
+                         [("meaning", "crying_student", 6, 0), ("context", "teacher", 5, 5),
+                          ("fact", "teacher", 5, 0)])
+        self.assertEqual(card["top"][0]["focus_name"], "우는 아이")
+        self.assertEqual((card["questions"], card["unanswered"]), (16, 5))
+        gap_row, = report["artwork_gaps"]
+        self.assertEqual(card["unanswered"], gap_row["questions"], "작품별 미답 표와 같은 값")
+
+        # 작은 칸 하나가 더해지면 Top 3에는 안 들어가도 합계에서 뺄셈으로 드러나므로 합계를 숨긴다.
+        extra = {len(plan) + i: [start, question("KHD_SEODANG", "artist", "schoolmates")] for i in range(2)}
+        card, = focus_stats.collect({**visits, **extra})["artwork_top"]
+        self.assertEqual(len(card["top"]), 3)
+        self.assertIsNone(card["questions"])
+        self.assertEqual(card["questions_min"], 16, "정확히 보이는 칸의 합만 하한으로 준다")
+        self.assertIsNone(card["unanswered"], "작품별 미답 표가 숨기면 여기서도 숨긴다")
+
+        # 조합이 3개보다 적으면 있는 것만, 5건 미만 칸은 <5로 보인다.
+        few = {key: [start, question("JS_INWANG", "meaning", "chima_rock")] for key in range(2)}
+        card, = focus_stats.collect(few)["artwork_top"]
+        self.assertEqual([(r["label"], r["focus_name"], r["total"]) for r in card["top"]],
+                         [("meaning", "치마바위", "<5")])
+        self.assertEqual(card["questions"], "<5", "칸이 하나면 합계가 그 칸과 같아 <5를 그대로 쓴다")
+
+        # 5건 미만 칸끼리는 실제 건수가 순서로 새지 않게 라벨 순서로만 늘어선다.
+        small = {key: [start, question("JS_INWANG", label, "chima_rock")]
+                 for key, label in enumerate(["meaning"] * 4 + ["fact"])}
+        card, = focus_stats.collect(small)["artwork_top"]
+        self.assertEqual([r["label"] for r in card["top"]], ["fact", "meaning"])
+
+    def test_artwork_top_totals_cannot_reveal_hidden_cells_with_other_tables(self):
+        start = dict(event="visit_start", age_band="middle")
+        def visits_of(*plan):
+            rows = [dict(event="question", artwork_id=art, label=label, classified=True, focus=focus,
+                         evidence="sufficient", answer="answered", **({"topic": topic} if topic else {}))
+                    for art, label, focus, topic, n in plan for _ in range(n)]
+            return {key: [start, row] for key, row in enumerate(rows)}
+
+        def leaks(report):
+            """작품 합계에서 label_focus·other_by_label의 정확한 수를 빼 숨긴 칸 하나가 나오는지 본다."""
+            exact = lambda v: v if isinstance(v, int) else 0
+            other = sum(exact(t["count"]) for r in report["other_by_label"] for t in r["topics"]) + sum(
+                exact(r["remaining"]) for r in report["other_by_label"])
+            totals = [c["questions"] for c in report["artwork_top"]]
+            residues = [c["questions"] - sum(exact(r["questions"]) for r in report["label_focus"]
+                                             if r["artwork_id"] == c["artwork_id"])
+                        for c in report["artwork_top"] if isinstance(c["questions"], int)]
+            residues += [r - other for r in residues]
+            if all(isinstance(t, int) for t in totals):
+                grand = sum(totals) - sum(exact(r["questions"]) for r in report["label_focus"])
+                residues += [grand, grand - other]
+            return any(0 < r < focus_stats.MIN_COUNT for r in residues)
+
+        # 검토에서 나온 재현: 기타 대상 6건은 other_by_label에 정확히 나오므로 19−10−6=3이 드러났다.
+        report = focus_stats.collect(visits_of(("KJH_SEHAN", "fact", "house", None, 10),
+                                               ("KJH_SEHAN", "meaning", "dedication", None, 3),
+                                               ("KJH_SEHAN", "fact", "other", "ink", 6)))
+        card, = report["artwork_top"]
+        self.assertEqual((card["questions"], card["questions_min"]), (None, 10))
+        self.assertFalse(leaks(report))
+
+        # 작품을 건너 합쳐도: 작은 칸이 없는 작품의 합계는 기타 대상을 넣지 않아 label_focus 합과 같다.
+        report = focus_stats.collect(visits_of(("KJH_SEHAN", "fact", "house", None, 10),
+                                               ("KJH_SEHAN", "fact", "other", "ink", 5),
+                                               ("JS_INWANG", "meaning", "chima_rock", None, 7),
+                                               ("JS_INWANG", "meaning", "other", "ink", 3)))
+        cards = {c["artwork_id"]: c["questions"] for c in report["artwork_top"]}
+        self.assertEqual(cards, {"JS_INWANG": 7, "KJH_SEHAN": 10})
+        self.assertFalse(leaks(report))
+        report = focus_stats.collect(visits_of(("KJH_SEHAN", "fact", "house", None, 10),
+                                               ("JS_INWANG", "meaning", "chima_rock", None, 7),
+                                               ("JS_INWANG", "fact", "seals", None, 2)))
+        self.assertEqual({c["artwork_id"]: c["questions"] for c in report["artwork_top"]},
+                         {"JS_INWANG": None, "KJH_SEHAN": 10})
+        self.assertFalse(leaks(report))
+
+    def test_artwork_top_total_does_not_narrow_several_small_cells(self):
+        # 검토 재현(leak2): <5 칸 넷에 합계 <5까지 보이면 칸마다 정확히 1건임이 드러난다.
+        start = dict(event="visit_start", age_band="middle")
+        plan = [("fact", "house"), ("meaning", "dedication"), ("context", "house"), ("technique", "dedication")]
+        visits = {k: [start, dict(event="question", artwork_id="KJH_SEHAN", label=label, classified=True,
+                                  focus=focus, evidence="sufficient", answer="answered")]
+                  for k, (label, focus) in enumerate(plan)}
+        report = focus_stats.collect(visits)
+        self.assertEqual([r["questions"] for r in report["label_focus"]], ["<5"] * 4)
+        card, = report["artwork_top"]
+        self.assertEqual((card["questions"], card["questions_min"]), (None, 0))
+
+    def test_artwork_top_hidden_unanswered_sorts_like_zero(self):
+        start = dict(event="visit_start", age_band="middle")
+        def question(focus, gap):
+            return dict(event="question", artwork_id="JS_INWANG", label="meaning", classified=True, focus=focus,
+                        evidence="insufficient" if gap else "sufficient", answer="unknown" if gap else "answered")
+        # chima_rock: 5건 중 미답 2(<5) / trees: 5건 미답 0. 미답 <5는 0과 같은 키라 대상 ID 순이다.
+        plan = [question("chima_rock", i < 2) for i in range(5)] + [question("trees", False) for _ in range(5)]
+        card, = focus_stats.collect({k: [start, row] for k, row in enumerate(plan)})["artwork_top"]
+        self.assertEqual([(r["focus"], r["unanswered"]) for r in card["top"]], [("chima_rock", "<5"), ("trees", 0)])
+        plan = [question("trees", i < 2) for i in range(5)] + [question("chima_rock", False) for _ in range(5)]
+        card, = focus_stats.collect({k: [start, row] for k, row in enumerate(plan)})["artwork_top"]
+        self.assertEqual([r["focus"] for r in card["top"]], ["chima_rock", "trees"], "숨긴 미답이 0보다 앞서지 않는다")
+
     def test_transcript_drops_plausible_identifiers_without_relying_on_model_flag(self):
         self.assertEqual(unanswered_log.clean("홍길동은 이 부분이 왜 검다고 생각했어요?"), "")
         self.assertEqual(unanswered_log.clean("I asked Avery why this was blue."), "")

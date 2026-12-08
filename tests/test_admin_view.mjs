@@ -158,4 +158,39 @@ assert.deepEqual(admin.profileRows({ visits: { total: 0 } }, "region"), [], "pro
 assert.equal(admin.count(0), "0");
 assert.equal(admin.count(null), "<5");
 
+// 13. 작품별 질문 Top 3: 서버가 정한 순서를 그대로 쓰고 이름만 붙인다. 숨긴 값(null)은 —
+const withTop = stats();
+withTop.question_focus = { note: "앱 이용자 기준, n=9", artwork_top: [
+  { artwork_id: "KHD_SSIREUM", questions: null, questions_min: 12, unanswered: 5, top: [
+    { label: "meaning", focus: "wrestlers", focus_name: "두 씨름꾼", total: 12, unanswered: 5, indeterminate: 0 },
+    { label: "context", focus: "whole", focus_name: "whole", total: "<5", unanswered: null, indeterminate: null },
+  ] },
+  { artwork_id: "JS_INWANG", questions: "<5", unanswered: 0, top: [] },
+] };
+const top = admin.topCards(withTop);
+assert.deepEqual(top.map((c) => c.artworkId), ["KHD_SSIREUM", "JS_INWANG"], "서버 순서 그대로");
+assert.equal(top[0].title, "Wrestling", "제목은 응답의 title_en");
+assert.equal(top[1].title, "JS_INWANG", "제목이 없으면 ID");
+assert.equal(top[0].questions, "—", "숨긴 합계는 —");
+assert.equal(top[0].unanswered, "5");
+assert.equal(top[0].questionsMin, 12, "숨긴 합계는 보이는 칸의 합을 하한으로 든다");
+assert.equal(top[1].questionsMin, null);
+assert.equal(top[0].top[0].text, "의미 · 두 씨름꾼 — 12건");
+assert.equal(top[0].top[1].text, "배경 · 작품 전체 — <5건", "공통 분류 대상은 한국어 이름");
+assert.equal(top[0].top[1].unanswered, "—");
+assert.deepEqual(top[1].top, [], "조합이 없으면 빈 목록");
+assert.deepEqual(admin.topCards(stats()), [], "question_focus가 없어도 깨지지 않는다");
+
+// 14. 설명: 이름·설명·예시 질문을 함께 든다. 표에 없는 값은 이름만 돌려준다
+for (const [kind, key] of [["label", "fact"], ["group", "control"], ["focus", "seal"]]) {
+  const help = admin.helpFor(kind, key);
+  assert.ok(help.name && help.desc && help.example, `${kind}:${key}`);
+}
+assert.equal(admin.helpFor("group", "interest").name, admin.GROUP_NAMES.interest);
+assert.deepEqual(admin.helpFor("focus", "chima_rock"), { name: "chima_rock" }, "작품별 세부 대상은 설명 없음");
+
+// 15. 늘 같은 주의 문구(첫 소리 측정·visit 정의)는 대시보드 위에 띄우지 않는다
+const source = await (await import("node:fs/promises")).readFile(new URL("../static/admin.js", import.meta.url), "utf8");
+assert.ok(!/\[f\.note, stats\.note\]/.test(source) && !source.includes("${esc(f.note)}"), "고정 주의 문구를 그리지 않는다");
+
 console.log("admin.js 검사 통과 (비율·N/A, 초 표기, 관심 분포 분모, 라벨 탭 재호출 없음, 쿼리·POST 본문)");

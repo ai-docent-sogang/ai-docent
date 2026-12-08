@@ -2,9 +2,10 @@
 from collections import Counter, defaultdict
 
 from . import focus_catalog
-from .question_labels import GROUPS
+from .question_labels import GROUPS, LABELS
 
 TOP_N = 10
+ARTWORK_TOP_N = 3
 MIN_COUNT = 5
 
 
@@ -50,6 +51,33 @@ def _top_cell(artwork, focus, count):
     name = next((e["name_ko"] for e in focus_catalog.elements_for(artwork) if e["id"] == focus), focus)
     return dict(artwork_id=artwork, focus=focus, focus_name=name,
                 **_counts(count["total"], count["unanswered"], count["indeterminate"]))
+
+
+def _visible(value):
+    """정렬 키. 화면에 보이는 정수만 쓰고 숨긴 값(<5, None)은 0과 같은 키라 순서로 새지 않는다."""
+    return value if isinstance(value, int) else 0
+
+
+def _artwork_top(artwork, cells, unanswered):
+    """작품별 질문 Top 3 카드 한 장. 칸 값은 top_by_label·label_focus와 같은 셈(_top_cell)이다.
+
+    순서는 질문 수 → 보이는 미답 수 → 라벨 순서(LABELS) → 대상 ID다. 숨긴 값은 모두 0과 같은 키다.
+    합계는 대상이 정해진 질문(label_focus의 칸)만 더한다. 대상이 기타인 질문은 other_by_label이
+    작품을 합쳐 정확한 수를 내므로, 그것까지 더하면 뺄셈으로 숨긴 칸이 드러날 수 있다.
+    칸이 둘 이상인데 5건 미만 칸이 하나라도 있으면 합계를 숨기고(None), 정확히 보이는 칸의 합만 하한으로 준다.
+    합계가 5 미만이어도 "<5"로 내지 않는다. <5 칸 넷과 합계 <5가 함께 보이면 칸마다 1건임이 드러난다.
+    칸이 하나뿐이면 합계가 그 칸과 같으므로 그 칸 값을 그대로 쓴다.
+    그러면 공개한 숫자는 모두 label_focus에서 이미 계산할 수 있는 값이라 새로 드러나는 것이 없다.
+    """
+    top = sorted(((label, focus, _top_cell(artwork, focus, counts)) for (label, focus), counts in cells.items()),
+                 key=lambda item: (-_visible(item[2]["total"]), -_visible(item[2]["unanswered"]),
+                                   LABELS.index(item[0]), item[1]))
+    total = sum(c["total"] for c in cells.values())
+    shown = sum(c["total"] for c in cells.values() if c["total"] >= MIN_COUNT)
+    hidden = len(cells) > 1 and shown != total
+    return {"artwork_id": artwork, "questions": None if hidden else _display(total),
+            "questions_min": shown if hidden else None, "unanswered": unanswered,
+            "top": [{"label": label, **cell} for label, _, cell in top[:ARTWORK_TOP_N]]}
 
 
 def _matrix(rows, names, hidden=lambda _key: False):
@@ -157,6 +185,16 @@ def collect(visits):
                 "remaining": _display(remainder),
                 "unanswered": None if label in hidden_other_gaps else _display(other_gaps[label])}
 
+    artwork_gaps = _matrix(gaps, ("artwork_id",), lambda key: key[0] in hidden_gap_artworks)
+    gap_of = {row["artwork_id"]: row["questions"] for row in artwork_gaps}
+    by_artwork = defaultdict(dict)
+    for label, cells in ranks.items():
+        for (art, focus), counts in cells.items():
+            by_artwork[art][label, focus] = counts
+    # 미답은 artwork_gaps 표의 값을 그대로 옮긴다. 미답 0건 작품은 그 표에 줄이 없으므로 0이다.
+    artwork_top = [_artwork_top(art, by_artwork[art], gap_of.get(art, 0))
+                   for art in focus_catalog.current()["artworks"] if by_artwork[art]]
+
     return {
         "note": _sample(focus_visits) + " · 작품 질문을 관람별로 중복 제거",
         "unclassified_turns": _display(missing),
@@ -166,7 +204,8 @@ def collect(visits):
         "other_by_label": [separately_count(label, counts)
                            for label, counts in sorted(other_topics.items())],
         "artwork_focus": _matrix(heatmap, ("artwork_id", "focus"), lambda key: key in small_focus),
-        "artwork_gaps": _matrix(gaps, ("artwork_id",), lambda key: key[0] in hidden_gap_artworks),
+        "artwork_gaps": artwork_gaps,
+        "artwork_top": artwork_top,
         "label_focus": _matrix(crosstab, ("artwork_id", "label", "focus")),
         "guide_style_labels": _matrix(styles, ("guide_style", "label"), lambda key: key[1] in hidden_labels),
         "age_question_rates": _rates(age_rates, hide_numerator=bool(hidden_labels)),

@@ -17,6 +17,65 @@ export const GROUP_NAMES = {
   unclassified: "분류 실패",
 };
 
+// 라벨·덩이·대상 분류(L1)의 한국어 이름과 설명. 마우스를 올리거나 키보드로 고르거나 눌렀을 때 보인다.
+// 라벨 설명은 server/question_labels.py의 LABEL_GUIDE(모델이 보는 정의)를 옮긴 것이다. 그쪽 뜻이 바뀌면
+// 여기도 같이 고친다. 키가 LABELS·GROUPS·focus_catalog의 L1과 하나라도 어긋나면 tests/test_admin_help.py가 깨진다.
+export const LABEL_HELP = {
+  fact: { name: "사실", desc: "작품 자체의 확인할 수 있는 속성(제작 시기, 크기, 지정 문화유산, 재료, 소장처)을 묻는다.",
+    example: "이 그림은 언제 그려졌어요?" },
+  artist: { name: "작가", desc: "작품을 만든 사람을 묻는다. 어떤 사람이었는지, 생애, 경력, 평판, 다른 작품.",
+    example: "김홍도는 어떤 사람이에요?" },
+  meaning: { name: "의미", desc: "그림 속 무언가가 무엇을 뜻하거나 상징하는지, 장면에서 무슨 일이 일어나는지 묻는다.",
+    example: "가운데 아이는 왜 울고 있어요?" },
+  context: { name: "배경", desc: "작품을 왜, 누구를 위해 만들었는지, 역사적 배경이나 쓰임을 묻는다. 작가 개인에 관한 질문은 '작가'다.",
+    example: "이 그림은 누구에게 주려고 그렸어요?" },
+  technique: { name: "기법", desc: "어떻게 만들었는지 묻는다. 붓질, 안료, 먹 다루기, 구도 잡는 법, 보존 상태.",
+    example: "바위를 이렇게 진하게 칠한 방법이 뭐예요?" },
+  comparison: { name: "비교", desc: "이 작품을 다른 작품, 작가, 시대, 전통과 비교해 달라고 한다.",
+    example: "세잔의 그림과 비교하면 어때요?" },
+  navigation: { name: "관람 안내", desc: "박물관 이용이나 규칙을 묻는다. 무엇이 어디 있는지, 관람 시간, 사진 촬영, 앱 사용법.",
+    example: "여기서 사진 찍어도 돼요?" },
+  request: { name: "해설 요청", desc: "새 정보가 아니라 말하는 방식을 바꿔 달라고 한다. 더 짧게, 더 자세히, 다시, 천천히, 다른 언어로.",
+    example: "조금 더 짧게 말해 줘요." },
+  other: { name: "기타", desc: "분명한 질문이지만 위 라벨 어디에도 맞지 않는다.",
+    example: "오늘 저녁은 뭘 먹으면 좋을까요?" },
+  unknown: { name: "분류 불가", desc: "질문이 아니거나, 알아들을 수 없거나, 분류할 수 없다. 분류 보고가 없는 턴도 여기로 센다.",
+    example: "음… 아, 잠깐만요." },
+};
+
+/** 덩이 설명. 이름은 GROUP_NAMES를 쓴다. 묶음은 question_labels.GROUPS를 따른다. */
+export const GROUP_HELP = {
+  interest: { desc: "작품에 대한 궁금증. 사실·작가·의미·배경·기법·비교 라벨이다. 작품 관심 비율의 분자다.",
+    example: "가운데 아이는 왜 울고 있어요?" },
+  control: { desc: "작품이 아니라 관람·앱 조작에 관한 말. 관람 안내·해설 요청 라벨이다. 작품 관심 비율의 분모에서 뺀다.",
+    example: "조금 더 짧게 말해 줘요." },
+  unclassified: { desc: "어느 라벨에도 넣지 못한 말. 기타·분류 불가 라벨이다. 비율이 높으면 분류 기준을 점검한다.",
+    example: "음… 아, 잠깐만요." },
+};
+
+/** 질문 대상의 공통 분류(data/focus_catalog.json의 L1). 작품마다 정한 세부 대상(L2)은 카탈로그의 name_ko를 쓴다. */
+export const FOCUS_L1_HELP = {
+  whole: { name: "작품 전체", desc: "특정 부분이 아니라 작품 전체나 장면 전체를 가리킨다.", example: "이 그림은 전체적으로 무슨 장면이에요?" },
+  figure: { name: "인물", desc: "그림 속 사람, 그 표정·몸짓·자세를 가리킨다.", example: "오른쪽 사람은 누구예요?" },
+  animal_plant: { name: "동식물", desc: "그림 속 동물, 곤충, 나무, 꽃 같은 생물을 가리킨다.", example: "이 벌레는 무슨 곤충이에요?" },
+  nature: { name: "자연 경관", desc: "산, 바위, 물, 안개, 하늘 같은 자연 풍경을 가리킨다.", example: "이 바위는 어디에 있는 바위예요?" },
+  object: { name: "사물", desc: "옷, 모자, 신발, 도구, 그릇처럼 그림 속 물건을 가리킨다.", example: "앞에 놓인 신발은 왜 있어요?" },
+  text: { name: "글씨", desc: "제목, 제발, 서명처럼 화면에 쓴 글씨를 가리킨다.", example: "위에 쓴 글씨는 무슨 뜻이에요?" },
+  seal: { name: "인장", desc: "화면에 찍힌 도장을 가리킨다.", example: "빨간 도장은 누구 거예요?" },
+  composition: { name: "구도", desc: "화면 배치, 시점, 원근처럼 그림을 짠 방식을 가리킨다.", example: "왜 사람들을 둥글게 배치했어요?" },
+  material_format: { name: "재료·형식", desc: "종이·비단, 먹·안료, 크기, 족자·화첩 같은 재료와 형식을 가리킨다.", example: "이건 종이에 그린 거예요?" },
+  condition_display: { name: "보존·전시", desc: "작품의 보존 상태나 전시 방식(조명, 진열장, 표구)을 가리킨다.", example: "왜 이렇게 어둡게 전시해요?" },
+  off_artwork: { name: "작품 밖", desc: "작품 화면에 없는 것을 가리킨다.", example: "이 그림 말고 다른 작품도 있어요?" },
+};
+
+/** 라벨·덩이·대상의 표시 이름과 설명. 표에 없는 값은 설명 없이 원래 값을 이름으로 쓴다. */
+export function helpFor(kind, key) {
+  if (kind === "label") return LABEL_HELP[key] || { name: key };
+  if (kind === "group") return GROUP_HELP[key] ? { name: GROUP_NAMES[key], ...GROUP_HELP[key] } : { name: key };
+  if (kind === "focus") return FOCUS_L1_HELP[key] || { name: key };
+  return { name: key };
+}
+
 /** 연결·품질 기록의 이름. 여기에 없는 값은 기록에 적힌 이름을 그대로 보여 준다. */
 export const QUALITY_NAMES = {
   reconnect: "다시 연결", resumed: "이어서 재개", interrupted: "끼어들기", phone_closed: "휴대폰 닫음",
@@ -126,6 +185,31 @@ export function labelNames(stats) {
   return Object.keys((stats.totals || {}).labels || {});
 }
 
+/**
+ * 작품별 질문 Top 3 탭의 카드. 순위·숫자는 서버(focus_stats._artwork_top)가 정해 보낸다.
+ * 서버에서 셈하는 까닭: 같은 관람·작품·라벨·대상을 1건으로 묶는 일과 작은 칸 가리기를
+ * "질문 라벨별 상위 대상" 표와 같은 코드로 해야 두 화면의 숫자가 어긋나지 않는다.
+ * 여기서는 이름만 붙인다. 숨긴 값(null)은 —로 찍는다.
+ */
+export function topCards(stats) {
+  const focus = stats.question_focus || {};
+  const titles = Object.fromEntries((stats.artworks || []).map((a) => [a.artwork_id, a.title_en]));
+  const shown = (value) => (value === null || value === undefined ? "—" : String(value));
+  return (focus.artwork_top || []).map((card) => ({
+    artworkId: card.artwork_id,
+    title: titles[card.artwork_id] || card.artwork_id,
+    questions: shown(card.questions),
+    questionsMin: card.questions_min ?? null,
+    unanswered: shown(card.unanswered),
+    top: card.top.map((r) => {
+      const labelName = helpFor("label", r.label).name;
+      const focusName = FOCUS_L1_HELP[r.focus] ? FOCUS_L1_HELP[r.focus].name : (r.focus_name || r.focus);
+      return { label: r.label, labelName, focus: r.focus, focusName, total: shown(r.total),
+               unanswered: shown(r.unanswered), text: `${labelName} · ${focusName} — ${shown(r.total) === "—" ? "—" : `${shown(r.total)}건`}` };
+    }),
+  }));
+}
+
 /** 기간과 자료 종류로 집계를 받아 온다. fetch를 인자로 받아 시험에서 가짜를 넣는다. */
 export async function loadStats({ fromDay, toDay, sourceKind }, fetchImpl = fetch) {
   const query = new URLSearchParams({ from_day: fromDay, to_day: toDay, source_kind: sourceKind });
@@ -165,6 +249,45 @@ if (typeof document !== "undefined") {
   const name = (map, key) => map[key] || key;
   const chips = (items) => items.map((x) => `<span class="chip">${esc(x)}</span>`).join("");
 
+  /**
+   * 설명이 붙는 이름. 설명은 화면에 하나만 있는 #tooltip 상자에 띄운다. 표가 가로 스크롤 상자 안에
+   * 있어 그 안에 띄우면 잘리기 때문이다. 화면 읽기 프로그램은 aria-describedby로 숨은 설명을 읽는다.
+   */
+  let tipCount = 0;
+  function tip(kind, key, text) {
+    const help = helpFor(kind, key);
+    const label = esc(text ?? help.name);
+    if (!help.desc) return label;
+    const id = `help-${++tipCount}`;
+    return `<span class="tip" tabindex="0" aria-describedby="${id}" data-name="${esc(help.name)}" data-desc="${esc(help.desc)}"
+      data-example="${esc(help.example)}">${label}</span><span hidden id="${id}">${esc(help.desc)} 예: ${esc(help.example)}</span>`;
+  }
+
+  function showTip(target) {
+    const box = $("tooltip");
+    box.innerHTML = `<b>${esc(target.dataset.name)}</b> ${esc(target.dataset.desc)}<span class="ex">예: “${esc(target.dataset.example)}”</span>`;
+    box.hidden = false;
+    const at = target.getBoundingClientRect();
+    const width = box.offsetWidth;
+    box.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - width - 8))}px`;
+    const below = at.bottom + 6;
+    box.style.top = `${below + box.offsetHeight > window.innerHeight ? Math.max(8, at.top - box.offsetHeight - 6) : below}px`;
+  }
+
+  function hideTip() { $("tooltip").hidden = true; }
+
+  // 마우스, 키보드(Tab), 터치(누르면 포커스가 간다) 모두 같은 상자를 띄운다.
+  function bindTips() {
+    const find = (event) => event.target.closest && event.target.closest(".tip");
+    document.addEventListener("mouseover", (e) => { const t = find(e); if (t) showTip(t); });
+    document.addEventListener("mouseout", (e) => { if (find(e) && document.activeElement !== find(e)) hideTip(); });
+    document.addEventListener("focusin", (e) => { const t = find(e); if (t) showTip(t); else hideTip(); });
+    document.addEventListener("focusout", (e) => { if (find(e)) hideTip(); });
+    document.addEventListener("click", (e) => { const t = find(e); if (t) { t.focus(); showTip(t); } });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
+    window.addEventListener("scroll", hideTip, true);
+  }
+
   function stat(label, value, note) {
     return `<div class="card stat"><div class="label">${label}</div>
       <div class="value">${value}</div><div class="note">${note}</div></div>`;
@@ -186,8 +309,8 @@ if (typeof document !== "undefined") {
       stat("작품 미정 질문", `${t.questions_unassigned}건`, `인식 실패 ${t.artwork_unknown}건`) +
       stat("첫 소리까지", secondsLabel(f.median),
            `중앙값 · 느린 경우(p90) ${secondsLabel(f.p90)} · 못 잰 것 ${f.unmeasured}건`);
-    $("notices").innerHTML = [f.note, stats.note].filter(Boolean).map((n) => `<div class="notice">${esc(n)}</div>`).join("") +
-      ((stats.warnings || []).length
+    // 늘 같은 주의 문구(f.note, stats.note)는 띄우지 않는다. 있을 때만 의미가 있는 경고만 띄운다.
+    $("notices").innerHTML = ((stats.warnings || []).length
         ? `<div class="notice">집계에서 뺀 기록: ${esc(stats.warnings.join(" / "))}</div>` : "");
 
     $("artworks").innerHTML = artworks().map((r) => {
@@ -256,13 +379,17 @@ if (typeof document !== "undefined") {
     if (!focus) { root.innerHTML = ""; return; }
     const table = (head, rows) => !rows.length ? '<p class="xs muted">기록 없음</p>' :
       `<div class="table-scroll"><table><thead><tr>${head.map((x) => `<th>${esc(x)}</th>`).join("")}
-      </tr></thead><tbody>${rows.map((row) => `<tr>${row.map((x) => `<td>${esc(x ?? "—")}</td>`).join("")}</tr>`)
+      </tr></thead><tbody>${rows.map((row) => `<tr>${row.map((x) =>
+        `<td>${x && x.html !== undefined ? x.html : esc(x ?? "—")}</td>`).join("")}</tr>`)
       .join("")}</tbody></table></div>`;
+    // 라벨과 공통 분류(L1) 대상에는 설명을 붙인다. 작품별 세부 대상은 ID 그대로 둔다.
+    const lab = (label) => ({ html: tip("label", label, label) });
+    const tgt = (target, text) => ({ html: tip("focus", target, text ?? target) });
     const cards = [
-      ["작품별 세부 대상", ["작품", "대상", "질문"], focus.artwork_focus.map((r) => [r.artwork_id, r.focus, r.questions])],
+      ["작품별 세부 대상", ["작품", "대상", "질문"], focus.artwork_focus.map((r) => [r.artwork_id, tgt(r.focus), r.questions])],
       ["작품별 미답", ["작품", "미답"], focus.artwork_gaps.map((r) => [r.artwork_id, r.questions])],
-      ["의도와 대상", ["작품", "라벨", "대상", "질문"], focus.label_focus.map((r) => [r.artwork_id, r.label, r.focus, r.questions])],
-      ["해설 방식과 질문 라벨", ["방식", "라벨", "질문"], focus.guide_style_labels.map((r) => [r.guide_style, r.label, r.questions])],
+      ["의도와 대상", ["작품", "라벨", "대상", "질문"], focus.label_focus.map((r) => [r.artwork_id, lab(r.label), tgt(r.focus), r.questions])],
+      ["해설 방식과 질문 라벨", ["방식", "라벨", "질문"], focus.guide_style_labels.map((r) => [r.guide_style, lab(r.label), r.questions])],
       ...[["연령대별 질문 관람", focus.age_question_rates],
         ["언어별 근거 부족 관람", focus.language_evidence_gap_rates],
         ["비교 문화권별 후속 질문", focus.region_followup_rates]]
@@ -271,15 +398,15 @@ if (typeof document !== "undefined") {
     root.innerHTML = `<h2>질문 라벨별 상위 대상</h2>
       <p class="details">${esc(focus.note)} · 분류 누락 ${esc(focus.unclassified_turns)}턴. &lt;5는 소수 건수, —는 숨긴 값을 추정할 수 있어 함께 가린 값입니다.</p>
       <button id="download-focus" type="button">질문 대상 집계 JSON 저장</button>
-      ${Object.entries(focus.top_by_label).map(([label, entries]) => `<h3>${esc(label)}</h3>${
+      ${Object.entries(focus.top_by_label).map(([label, entries]) => `<h3>${tip("label", label, label)}</h3>${
         table(["작품", "대상", "전체", "미답", "판정 불가"],
-          entries.map((r) => [r.artwork_id, r.focus_name || r.focus, r.total, r.unanswered, r.indeterminate]))}`).join("")}
+          entries.map((r) => [r.artwork_id, tgt(r.focus, r.focus_name || r.focus), r.total, r.unanswered, r.indeterminate]))}`).join("")}
       <h2>별도 집계한 기타 대상</h2>
       <p class="details">${esc(focus.note)}</p>
       ${table(["라벨", "주제", "질문", "라벨 미답 합계"], focus.other_by_label.flatMap((r) =>
-        [[r.label, "전체 기타 대상", null, r.unanswered],
-          ...r.topics.map((t) => [r.label, t.topic, t.count, null]),
-          ...(r.remaining ? [[r.label, "기타", r.remaining, null]] : [])]))}
+        [[lab(r.label), "전체 기타 대상", null, r.unanswered],
+          ...r.topics.map((t) => [lab(r.label), t.topic, t.count, null]),
+          ...(r.remaining ? [[lab(r.label), "기타", r.remaining, null]] : [])]))}
       ${cards.map(([title, head, rows]) => `<details><summary>${esc(title)}</summary>
         <p class="details">${esc(focus.note)}</p>${table(head, rows)}</details>`).join("")}`;
     $("download-focus").addEventListener("click", () => {
@@ -303,18 +430,35 @@ if (typeof document !== "undefined") {
       `<div class="tone-${key}" style="width:${total ? ((groups[key] || 0) / total) * 100 : 0}%"></div>`).join("");
     $("groups").innerHTML = Object.keys(GROUP_NAMES).map((key) => {
       const pct = percent(groups[key] || 0, total);
-      return `<div class="group"><span class="dot tone-${key}"></span><div><div>${GROUP_NAMES[key]}</div>
+      return `<div class="group"><span class="dot tone-${key}"></span><div><div>${tip("group", key)}</div>
         <div class="n">${groups[key] || 0}건 <small>${pct === null ? "N/A" : `(${pct}%)`}</small></div></div></div>`;
     }).join("");
     const unclassified = total ? (groups.unclassified || 0) / total : 0;
     $("label-notice").innerHTML = unclassified >= UNCLASSIFIED_ALERT
       ? `<div class="notice">질문의 ${percent(groups.unclassified, total)}%가 분류되지 않았습니다. 분류 기준 점검이 필요합니다.</div>` : "";
     $("label-head").innerHTML = `<tr><th>작품</th>${
-      names.map((n) => `<th class="c">${esc(n)}</th>`).join("")}<th class="c">합</th></tr>`;
+      names.map((n) => `<th class="c">${tip("label", n, n)}</th>`).join("")}<th class="c">합</th></tr>`;
     $("label-rows").innerHTML = labelRows(stats, names).map((r) => `<tr>
       <td class="title"><div class="name${r.artworkId.startsWith("(") ? " none" : ""}">${esc(r.title || r.artworkId)}</div></td>
       ${r.counts.map((n) => `<td class="${n ? "cellN" : "cell0"}">${n || "·"}</td>`).join("")}
       <td class="cellN">${r.questions}</td></tr>`).join("");
+  }
+
+  function renderTop() {
+    if (!stats) return;
+    const focus = stats.question_focus;
+    const cards = topCards(stats);
+    const n = (value) => esc(value === "—" ? value : `${value}건`);
+    $("top-note").textContent = focus ? `${focus.note} · 라벨×대상 조합을 질문 수가 많은 순으로, 같으면 보이는 미답 수가`
+      + " 많은 순으로 보여 줍니다. <5는 소수 건수, —는 다른 표와 맞춰 보면 숨긴 값을 알 수 있어 함께 가린 값입니다."
+      + " 합계는 대상이 정해진 질문만 세고(기타 대상 제외), 5건 미만 칸이 있으면 숨기고 정확히 보이는 칸이 있으면 그 합을 '최소'로 적습니다." : "";
+    $("top-cards").innerHTML = cards.map((c) => `<div class="card pad top-card">
+        <h2>${esc(c.title)}</h2><div class="mono xs muted">${esc(c.artworkId)}</div>
+        <p class="xs muted" style="margin-top:8px">작품 질문 ${c.questions === "—" && c.questionsMin !== null
+          && c.questionsMin > 0 ? `— (최소 ${esc(c.questionsMin)}건)` : n(c.questions)} · 미답 ${n(c.unanswered)}</p>
+        <ol class="top">${c.top.map((r) => `<li>${tip("label", r.label, r.labelName)} · ${tip("focus", r.focus, r.focusName)}
+          — <b>${n(r.total)}</b> <small class="muted">미답 ${esc(r.unanswered)}</small></li>`).join("")}</ol></div>`).join("")
+      || `<p class="xs muted">분류된 작품 질문이 없습니다.</p>`;
   }
 
   function renderOnView(body) {
@@ -352,6 +496,7 @@ if (typeof document !== "undefined") {
       renderDashboard();
       renderLabels();
       renderFocusStats();
+      renderTop();
       $("status").textContent = `자료 종류: ${stats.source_kind}`;
     } catch (error) {
       $("status").textContent = String(error);
@@ -359,7 +504,7 @@ if (typeof document !== "undefined") {
   }
 
   function showTab(tab) {
-    ["dashboard", "labels", "onview"].forEach((key) => {
+    ["dashboard", "labels", "top", "onview"].forEach((key) => {
       $(`tab-${key}`).hidden = key !== tab;
       $(`nav-${key}`).classList.toggle("on", key === tab);
     });
@@ -370,7 +515,9 @@ if (typeof document !== "undefined") {
     $("from").value = $("to").value = localDay(today);
     $("nav-dashboard").addEventListener("click", () => showTab("dashboard"));
     $("nav-labels").addEventListener("click", () => showTab("labels"));
+    $("nav-top").addEventListener("click", () => showTab("top"));
     $("nav-onview").addEventListener("click", () => showTab("onview"));
+    bindTips();
     $("reload").addEventListener("click", refresh);
     $("onview-search").addEventListener("input", () => artworksBody && renderOnView(artworksBody));
     showTab("dashboard");
