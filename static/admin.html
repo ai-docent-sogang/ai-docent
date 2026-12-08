@@ -83,6 +83,9 @@
     [data-theme="light"] .tooltip { background: var(--card); border-color: var(--border-strong);
                                     box-shadow: 0 4px 12px rgb(15 23 42 / 0.15); }
     [data-theme="light"] nav button.on { border-bottom-color: var(--accent); }
+    [data-theme="light"] dialog.modal { border-color: var(--border-strong); box-shadow: 0 16px 48px rgb(15 23 42 / 0.2); }
+    [data-theme="light"] dialog.modal::backdrop { background: rgb(15 23 42 / 0.4); }
+    [data-theme="light"] .icon-button { border-color: var(--input); }
     [data-theme="light"] .alert-mark { background: var(--accent); color: var(--accent-foreground); }
     * { box-sizing: border-box; border-color: var(--border); }
     html, body { margin: 0; background: var(--background); color: var(--foreground);
@@ -168,6 +171,8 @@
     .chips { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
     .chip { padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--secondary);
             font-family: var(--mono); }
+    .chip.aw { font-family: inherit; }
+    .notices:empty { display: none; }
     .tiles { margin-top: 12px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .tile { padding: 8px 12px; border-radius: 8px; background: var(--muted); }
     .tile dt { font-size: 12px; color: var(--muted-foreground); }
@@ -193,6 +198,22 @@
             color: var(--muted-foreground); }
     .pill.on { background: var(--success-soft); color: var(--success); }
     #onview-search { margin-left: auto; width: 256px; max-width: 100%; }
+    .onview-head > div { flex: 1; min-width: 0; }
+    .onview-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 20px;
+                    border-bottom: 1px solid var(--border); }
+    .dialog-note { padding: 12px 20px 0; }
+    /* 작품 켜기/끄기 창 */
+    dialog.modal { width: min(720px, calc(100vw - 32px)); max-height: min(86vh, 900px); padding: 0;
+                   border: 1px solid var(--border); border-radius: 12px; background: var(--card);
+                   color: var(--foreground); box-shadow: 0 16px 48px #000a; }
+    dialog.modal::backdrop { background: rgb(0 0 0 / 0.6); }
+    .dialog-body { min-height: 100%; padding-bottom: 8px; }
+    .head-row > .head-actions { flex: none; margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .icon-button { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; flex: none;
+                   border: 1px solid var(--border); border-radius: 6px; background: var(--card);
+                   color: var(--foreground); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+    .icon-button:hover { background: var(--secondary); }
+    .aw-name { border-bottom: 1px dotted var(--border); }
     ul.onview { list-style: none; margin: 0; padding: 0; }
     ul.onview li { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-top: 1px solid var(--border); }
     ul.onview li:first-child { border-top: 0; }
@@ -258,7 +279,8 @@
     details.detail-group button { margin-top: 12px; }
 
     .tip:focus-visible, .switch:focus-visible, nav button:focus-visible, button.primary:focus-visible, input:focus-visible,
-    select:focus-visible, summary:focus-visible, button.secondary:focus-visible, .theme-toggle:focus-visible
+    select:focus-visible, summary:focus-visible, button.secondary:focus-visible, .theme-toggle:focus-visible,
+    .icon-button:focus-visible
     { outline: 2px solid var(--primary); outline-offset: 2px; }
   </style>
 </head>
@@ -270,13 +292,17 @@
         <h1>AI 도슨트 운영</h1>
         <p class="sub">관내 운영자용 화면입니다 · 인증이 없으므로 공개 주소로 서버를 열 때는 쓰지 않습니다</p>
       </div>
-      <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">밝은 테마</button>
+      <div class="head-actions">
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false">밝은 테마</button>
+        <button id="onview-open" class="icon-button" type="button" aria-haspopup="dialog"
+                aria-label="작품 켜기/끄기 설정" title="작품 켜기/끄기 설정"><span aria-hidden="true">⚙️</span></button>
+      </div>
     </div>
     <nav>
       <button id="nav-dashboard" type="button">대시보드</button>
       <button id="nav-labels" type="button">질문 분류</button>
       <button id="nav-top" type="button">작품별 질문 Top 3</button>
-      <button id="nav-onview" type="button">작품 켜기/끄기</button>
+      <button id="nav-ops" type="button">운영 점검</button>
     </nav>
   </div>
 </header>
@@ -297,21 +323,48 @@
     <p class="hint">자료 종류는 한 번에 하나만 봅니다. 모의와 실측을 합산하지 않기로 11/16에 정했습니다.</p>
   </div>
 
+  <!-- 대시보드는 운영자가 매일 볼 것만 둔다. 개발·점검용 숫자는 아래 "운영 점검" 탭에 옮겨 두었다. -->
   <section id="tab-dashboard" class="stack">
     <div class="summary" id="summary"></div>
-    <div class="stats" id="stats"></div>
     <div class="notices" id="notices"></div>
+    <div class="stats" id="stats"></div>
 
     <div class="card">
-      <div class="card-head"><h2>작품별 현황</h2></div>
+      <div class="card-head">
+        <h2>작품별 현황</h2>
+        <p class="xs muted">인식 보고·구간·비교·토큰 같은 자세한 열은 운영 점검 탭에 있습니다.</p>
+      </div>
+      <div class="wrap">
+        <table>
+          <thead id="artwork-head"></thead>
+          <tbody id="artworks"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="card pad" id="unseen"></div>
+      <div class="card pad" id="profiles"></div>
+    </div>
+  </section>
+
+  <section id="tab-ops" class="stack" hidden>
+    <div class="card pad">
+      <h2>운영 점검</h2>
+      <p class="details" style="margin-top:8px">개발·점검용 숫자입니다. 대시보드에서 옮겨 왔고 계산은 같습니다.</p>
+    </div>
+    <div class="stats" id="ops-stats"></div>
+
+    <div class="card">
+      <div class="card-head"><h2>작품별 현황 (전체 열)</h2></div>
       <div class="wrap">
         <table>
           <thead><tr>
             <th>작품</th><th class="num">인식 보고</th><th class="num">구간</th><th class="num">재방문</th>
             <th class="num">인식 구간(체류 아님)</th><th class="num">사실 조회 질문</th><th>작품 관심 비율</th>
-            <th class="num">근거 없음</th><th class="num">비교</th><th class="num">토큰</th>
+            <th class="num">자료 없음</th><th class="num">비교</th><th class="num">토큰</th>
           </tr></thead>
-          <tbody id="artworks"></tbody>
+          <tbody id="ops-artworks"></tbody>
         </table>
       </div>
     </div>
@@ -320,7 +373,6 @@
       <div class="card pad" id="flow"></div>
       <div class="card pad" id="health"></div>
     </div>
-    <div class="card pad" id="profiles"></div>
   </section>
 
   <section id="tab-labels" class="stack" hidden>
@@ -353,23 +405,28 @@
     <div class="top-cards" id="top-cards"></div>
   </section>
 
-  <section id="tab-onview" class="stack" hidden>
-    <div class="notices"><div class="notice" id="onview-note"></div></div>
-    <div class="card">
-      <div class="onview-head">
-        <div>
-          <h2>작품 켜기/끄기</h2>
-          <p class="xs muted">끈 작품은 도슨트가 알아보지 못하고 비교 설명에서도 빠집니다.
-             <code>data/artworks.csv</code>의 <code>on_view_status</code>(현장 확인 상태)와는 다른 값입니다.</p>
-        </div>
-        <span class="pill on" id="count-on" style="margin-left:auto"></span>
-        <span class="pill" id="count-off"></span>
-        <input id="onview-search" type="search" placeholder="작품 이름 검색" aria-label="작품 이름 검색">
-      </div>
-      <ul class="onview" id="onview-rows"></ul>
-    </div>
-  </section>
 </main>
+
+<!-- 작품 켜기/끄기 창. 머리글의 톱니 단추로 연다(동작은 admin.js의 bindOnViewDialog·renderOnView). -->
+<dialog id="onview-dialog" class="modal" aria-labelledby="onview-title">
+  <div class="dialog-body">
+    <div class="onview-head">
+      <div>
+        <h2 id="onview-title">작품 켜기/끄기</h2>
+        <p class="xs muted">끈 작품은 도슨트가 알아보지 못하고 비교 설명에서도 빠집니다.
+           <code>data/artworks.csv</code>의 <code>on_view_status</code>(현장 확인 상태)와는 다른 값입니다.</p>
+      </div>
+      <button id="onview-close" class="icon-button" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+    </div>
+    <div class="onview-tools">
+      <span class="pill on" id="count-on"></span>
+      <span class="pill" id="count-off"></span>
+      <input id="onview-search" type="search" placeholder="작품 이름·작가 검색" aria-label="작품 이름·작가 검색">
+    </div>
+    <div class="notices dialog-note"><div class="notice" id="onview-note"></div></div>
+    <ul class="onview" id="onview-rows"></ul>
+  </div>
+</dialog>
 <div id="tooltip" class="tooltip" aria-hidden="true" hidden></div>
 <script type="module" src="/static/admin.js"></script>
 </body>

@@ -34,7 +34,7 @@ class OnViewRequest(BaseModel):
 
 @router.get("/admin")
 def admin_page():
-    """운영 화면. 대시보드, 질문 라벨, 작품 켜기/끄기 세 탭이 한 파일에 있다."""
+    """운영 화면. 대시보드·질문 분류·작품별 질문 Top 3·운영 점검 탭과 작품 켜기/끄기 창이 한 파일에 있다."""
     return FileResponse(STATIC_DIR / "admin.html")
 
 
@@ -44,7 +44,8 @@ def admin_stats(from_day: str = "", to_day: str = "", source_kind: str = "team_r
 
     받는 값(쿼리): from_day·to_day(YYYY-MM-DD, 비우면 오늘 하루),
     source_kind(기본 team_rehearsal. 한 종류만. 모의와 실측을 합산하지 않는다)
-    돌려주는 값: visit_stats.collect()의 결과에 작품 제목과 켜짐·꺼짐, 기록이 없는 작품 목록
+    돌려주는 값: visit_stats.collect()의 결과에 작품 제목(title_ko·artist·title_en)과 켜짐·꺼짐,
+    기록이 없는 작품 목록, 전체 작품 이름표(artwork_names)
     오류: 400 날짜 형식·기간 역순·모르는 source_kind
     """
     today = date.today().isoformat()
@@ -56,11 +57,21 @@ def admin_stats(from_day: str = "", to_day: str = "", source_kind: str = "team_r
     for row in out["artworks"]:
         artwork = artworks.get(row["artwork_id"]) or {}
         row["title_en"] = artwork.get("title_en", "")
+        row["title_ko"] = artwork.get("title_ko", "")
+        row["artist"] = artwork.get("artist", "")
         row["on_view"] = on_view.is_on(row["artwork_id"])
         seen.add(row["artwork_id"])
     # 아무도 묻지 않은 작품도 콘텐츠 공백의 신호다. 0으로 채우지 않고 ID만 따로 알린다.
     out["artworks_without_records"] = sorted(set(artworks) - seen)
+    # 관람 순서·전환·기록 없는 작품처럼 ID만 오는 곳에도 이름을 붙이도록 전체 작품의 제목을 함께 준다.
+    out["artwork_names"] = names()
     return out
+
+
+def names() -> dict:
+    """작품 ID → 한국어 제목·작가·영문 제목. 운영 화면은 한국어 제목과 작가를 보인다(title_en은 예전 화면 호환)."""
+    return {key: {"title_ko": value.get("title_ko", ""), "artist": value.get("artist", ""),
+                  "title_en": value.get("title_en", "")} for key, value in sorted(artworks.items())}
 
 
 @router.get("/api/admin/artworks")

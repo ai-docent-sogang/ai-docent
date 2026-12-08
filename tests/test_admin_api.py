@@ -59,6 +59,7 @@ with TestClient(server_app) as client:
     check("꺼진 목록은 비어 있다", body["off"] == [], str(body["off"]))
     check("재시작하면 초기화된다고 알린다", "LIVE_OFF_ARTWORKS" in body["note"], body["note"][:40])
     check("제목을 함께 준다", all(a["title_en"] for a in body["artworks"]))
+    check("한국어 제목과 작가를 함께 준다", all(a["title_ko"] and a["artist"] for a in body["artworks"]))
 
 print("\n2. 기록을 집계해 작품 제목과 켜짐·꺼짐을 붙여 준다")
 with tempfile.TemporaryDirectory() as tmp:
@@ -81,6 +82,10 @@ with tempfile.TemporaryDirectory() as tmp:
                   str(found and found["questions"]))
             check("작품 제목을 붙여 준다", bool(found and found["title_en"]),
                   str(found and found["title_en"])[:40])
+            check("한국어 제목과 작가도 붙여 준다", bool(found and found["title_ko"] and found["artist"]))
+            names = body.get("artwork_names", {})
+            check("전체 작품 이름표(artwork_names)를 준다",
+                  len(names) == 11 and all(n["title_ko"] for n in names.values()), str(len(names)))
             check("켜짐·꺼짐을 붙여 준다", found is not None and found["on_view"] is True)
             check("라벨이 원라벨로 남는다", found is not None and found["labels"]["artist"] == 1,
                   str(found and found["labels"]["artist"]))
@@ -146,8 +151,8 @@ with TestClient(server_app) as client:
     check("관람객 style.css를 불러오지 않는다", 'href="/static/style.css"' not in page.text)
     script = client.get("/static/admin.js")
     check("/static/admin.js를 200으로 준다", script.status_code == 200, str(script.status_code))
-    check("세 탭이 화면에 있다",
-          all(key in page.text for key in ("tab-dashboard", "tab-labels", "tab-onview")))
+    check("네 탭과 켜기/끄기 창이 화면에 있다",
+          all(key in page.text for key in ("tab-dashboard", "tab-labels", "tab-top", "tab-ops", "onview-dialog")))
 
 on_view.OFF.clear()   # 다른 시험을 오염시키지 않는다
 print(f"\n운영 API 시험: 통과 {PASS}건, 실패 {FAIL}건")

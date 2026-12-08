@@ -244,7 +244,7 @@ assert.deepEqual(admin.unansweredTop(allHidden), [], "보이는 미답이 없으
 assert.deepEqual(admin.unansweredTop(stats()), [], "question_focus가 없어도 깨지지 않는다");
 
 // 18. 바로 볼 것: 기준을 넘은 것만 한 줄씩
-assert.deepEqual(admin.alertLines(stats()), ["근거 없이 답한 질문 1건 (작품 1곳) — 작품별 현황의 '근거 없음' 열을 확인하세요"]);
+assert.deepEqual(admin.alertLines(stats()), ["DB에 자료가 없어 '모른다'고 답한 질문 1건 (작품 1개) · 작품 표 '자료 없음' 열"]);
 const calm = stats();
 calm.artworks[0].outcomes.no_source = 0;
 assert.deepEqual(admin.alertLines(calm), [], "기준을 넘은 것이 없으면 빈 목록(화면은 '특이 사항 없음')");
@@ -261,7 +261,8 @@ assert.deepEqual(admin.alertLines({ ...calm, totals: { questions: 10, groups: { 
 const folds = admin.labelFolds(gapStats);
 assert.deepEqual(folds.map((f) => f.label), admin.FOCUS_LABELS, "질문 대상 라벨 순서, 기록 없는 라벨도 줄이 있다");
 const meaningFold = folds.find((f) => f.label === "meaning");
-assert.equal(meaningFold.text, "의미 ▸ 상위 대상 질문 40건 · 가장 많은 대상: 두 씨름꾼(KHD_SSIREUM, 12) · 미답 6");
+assert.equal(meaningFold.text, "의미 ▸ 상위 대상 질문 40건 · 가장 많은 대상: 두 씨름꾼(Wrestling, 12) · 미답 6",
+  "한국어 제목이 없으면 영문 제목");
 const factFold = folds.find((f) => f.label === "fact");
 assert.equal(factFold.count, "14건");
 assert.deepEqual(folds.filter((f) => f.open).map((f) => f.label), ["meaning"], "가장 많은 라벨 하나만 펼친다");
@@ -287,5 +288,63 @@ assert.equal(admin.storedTheme(null), "dark");
 assert.equal(admin.storedTheme({ getItem: () => null }), "dark");
 assert.equal(admin.storedTheme({ getItem: () => "light" }), "light");
 assert.equal(admin.storedTheme({ getItem: () => { throw new Error("blocked"); } }), "dark", "저장소가 막혀도 기본 테마");
+
+// 21. 작품 이름: 한국어 제목(CSV 그대로) · 작가(괄호 뺌). 없으면 영문 제목, 그다음 ID
+assert.equal(admin.artistShort("겸재 정선(1676~1759)"), "겸재 정선", "생몰년 괄호를 뺀다");
+assert.equal(admin.artistShort("김홍도(1745~1806?)"), "김홍도");
+assert.equal(admin.artistShort("전 신사임당(1504~1551)"), "전 신사임당");
+assert.equal(admin.artistShort("작자 미상"), "작자 미상");
+assert.equal(admin.artistShort(undefined), "");
+const inwang = { title_ko: "정선필 인왕제색도", title_en: "Inwang", artist: "겸재 정선(1676~1759)" };
+assert.equal(admin.artworkName("JS_INWANG", inwang).text, "정선필 인왕제색도 · 겸재 정선");
+assert.equal(admin.artworkName("LIM", { title_ko: "끝없이 펼쳐진 강과 산 (이인문 필 강산무진도)", artist: "이인문" }).title,
+  "끝없이 펼쳐진 강과 산 (이인문 필 강산무진도)", "제목의 괄호는 그대로 둔다");
+assert.equal(admin.artworkName("X", { title_en: "Wrestling", artist: "" }).text, "Wrestling", "한국어 제목이 없으면 영문 제목");
+assert.equal(admin.artworkName("X", {}).text, "X", "제목이 모두 없으면 ID");
+assert.equal(admin.artworkName("", undefined).title, "(작품 미정)");
+const named = { artworks: [{ artwork_id: "JS_INWANG", title_en: "Inwang", visits_with_dwell: 3, questions: 2,
+                             outcomes: { no_source: 1 } }],
+                artwork_names: { JS_INWANG: inwang, LA_DOGS: { title_ko: "어미개와 강아지", artist: "이암(1499~?)" } } };
+const nameOf = admin.nameIndex(named);
+assert.equal(nameOf("LA_DOGS").text, "어미개와 강아지 · 이암", "기록 없는 작품도 artwork_names로 이름을 붙인다");
+assert.equal(nameOf("NOPE").text, "NOPE");
+assert.equal(admin.mostViewed(named)[0].title, "정선필 인왕제색도 · 겸재 정선", "요약도 한국어 제목 · 작가");
+const namedRow = admin.artworkRows(named)[0];
+assert.deepEqual([namedRow.visitsWithDwell, namedRow.questions, namedRow.noSource], [3, 2, 1],
+  "대시보드 네 열: 본 관람 수·질문 수·자료 없음");
+assert.equal(namedRow.name.artist, "겸재 정선");
+assert.equal(admin.labelRows(named, [])[0].title, "정선필 인왕제색도");
+// 이름은 모두 이스케이프한다
+const evil = admin.artworkName("<x>", { title_ko: "<b>\"t\"</b>", artist: "a&b'(1)" });
+assert.equal(admin.nameHtml(evil), '<span class="name">&lt;b&gt;&quot;t&quot;&lt;/b&gt;</span><span class="muted"> · a&amp;b&#39;</span>');
+assert.equal(admin.nameHtml(evil, "short"),
+  '<span class="aw-name" title="&lt;b&gt;&quot;t&quot;&lt;/b&gt; · a&amp;b&#39;">&lt;b&gt;&quot;t&quot;&lt;/b&gt;</span>');
+assert.ok(!admin.nameHtml(evil, "stack").includes("<b>"), "표 칸도 이스케이프");
+assert.equal(admin.nameHtml(admin.artworkName("X", { title_ko: "제목" }), "stack"), '<div class="name">제목</div>',
+  "작가가 없으면 둘째 줄을 만들지 않는다");
+assert.equal(admin.helpFor("column", "no_source").name, "자료 없음", "열 설명이 있다");
+assert.ok(admin.helpFor("column", "no_source").desc.startsWith("DB에 답이 없어 '모른다'고 답한 질문 수(턴 단위)"));
+
+// 22. 화면 구성: 작품 켜기/끄기 탭은 없고 톱니 단추가 여는 창(dialog)이 있다. 운영 점검 탭이 있다
+const { readFileSync } = await import("node:fs");
+const html = readFileSync(new URL("../static/admin.html", import.meta.url), "utf-8");
+const js = readFileSync(new URL("../static/admin.js", import.meta.url), "utf-8");
+assert.ok(!html.includes("nav-onview") && !html.includes("tab-onview"), "켜기/끄기 탭이 없다");
+assert.ok(/<dialog id="onview-dialog"[^>]*aria-labelledby="onview-title"/.test(html), "켜기/끄기 창이 dialog다");
+assert.ok(/id="onview-open"[^>]*aria-label="작품 켜기\/끄기 설정"/.test(html.replace(/\s+/g, " ")), "톱니 단추에 이름이 있다");
+assert.ok(html.includes('id="onview-close"') && html.includes('id="onview-rows"'), "닫기 단추와 목록이 창 안에 있다");
+assert.ok(js.includes("showModal()") && js.includes("opener.focus()"), "showModal로 열고 닫히면 톱니 단추로 포커스를 돌린다");
+assert.ok(!html.includes("답 못한") && !js.includes("답 못한"), "표의 no_source 열은 '자료 없음'으로 부른다");
+assert.ok(js.includes("자료가 부족했던 질문이 많은 곳") && js.includes("표의 '자료 없음'과 기준이 다름"),
+  "요약 칸은 표와 기준이 다르다고 적는다");
+assert.ok(/again\.focus\(\)/.test(js), "켜기/끄기 뒤 같은 스위치로 포커스를 돌려준다");
+assert.ok(html.includes('id="nav-ops"') && html.includes('id="tab-ops"'), "운영 점검 탭이 있다");
+for (const id of ["ops-stats", "ops-artworks", "flow", "health"]) {
+  assert.ok(html.indexOf(`id="${id}"`) > html.indexOf('id="tab-ops"'), `${id}는 운영 점검 탭에 있다`);
+}
+for (const id of ["summary", "stats", "notices", "artworks", "unseen", "profiles"]) {
+  const at = html.indexOf(`id="${id}"`);
+  assert.ok(at > html.indexOf('id="tab-dashboard"') && at < html.indexOf('id="tab-ops"'), `${id}는 대시보드에 있다`);
+}
 
 console.log("admin.js 검사 통과 (비율·N/A, 초 표기, 관심 분포 분모, 라벨 탭 재호출 없음, 쿼리·POST 본문)");
