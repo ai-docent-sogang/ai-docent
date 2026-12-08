@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as tmp:
         check("visit_start가 한 번만 남는다", len(starts) == 1, f"{len(starts)}번")
         check("visit_id가 하나다", len(ids) == 1, f"{len(ids)}개")
         check("다른 profile로 다시 붙어도 지역·연령은 첫 연결 값 그대로다",
-              [(r["region"], r["age_group"]) for r in starts] == [("europe", "unset")], str(starts))
+              [(r["region"], r["age_band"]) for r in starts] == [("europe", "none")], str(starts))
         check("관람이 아직 끝나지 않았으므로 visit_end가 없다",
               sum(1 for r in rows if r["event"] == "visit_end") == 0,
               str(sum(1 for r in rows if r['event'] == 'visit_end')))

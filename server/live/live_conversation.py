@@ -7,13 +7,13 @@ import asyncio
 import time
 from types import SimpleNamespace
 
-from .. import session as sessions
+from .. import focus_catalog, session as sessions
 from ..content import build_artwork_context, rank_comparisons, verified_comparisons
 from . import live_config
 from .live_config import UNKNOWN
 from .live_context import MAX_COMPARISON_OPTIONS, REGION_TAGS, comparison_block, home_of
 from .live_transcript import comparison_in_transcript
-from ..question_labels import normalize_label, normalize_outcome
+from ..question_labels import GROUPS, normalize_label, normalize_outcome
 
 
 def comparison_display(comparison_id, verified_comparisons):
@@ -35,10 +35,11 @@ def ranked_comparison_ids(artwork_id, profile, used_ids, verified_comparisons):
     return [c["comparison_id"] for c in ranked]
 
 
-def artwork_card(art):
+def artwork_card(art, *, collect_focus=False):
     """작품 사실 없이 누구인지만 알려 주는 카드. per_question에서 사실은 lookup_facts로만 나간다."""
     return (f"ARTWORK: {art['title_en']}\nArtist: {art['artist']}\nDate: {art['date']}\n"
-            "Facts are not included. Call lookup_facts when the visitor asks about it.")
+            "Facts are not included. Call lookup_facts when the visitor asks about it."
+            + (f"\nCurrent focus options: {live_config.focus_options(art['artwork_id'])}" if collect_focus else ""))
 
 
 class LiveConversation:
@@ -76,7 +77,7 @@ class LiveConversation:
                  # 인사 턴이 아직 끝나지 않았다(handsfree). 그동안 사진은 들고만 있는다.
                  "opening_turn": False,
                  # 이번 턴에 report_question이 보고한 질문 유형과 답변 결과
-                 "label": "", "outcome": "",
+                 "label": "", "outcome": "", "question": None, "interrupted": False,
                  # 이번 턴에 작품 사실을 실제로 조회했는가. 질문 여부의 기준이다(lookup_facts).
                  "grounded": False,
                  # 질문/첫 음성 시각과 채널, 현재 연결의 누적 사용량을 추적한다.
@@ -117,7 +118,47 @@ class LiveConversation:
             return -1
         return gap_ms
 
-    def remember_turn(self):
+    def record_question(self, *, completed=False):
+        question = self.state["question"]
+        heard = self.state["heard"].strip()
+        if question is None and not heard:
+            return
+        if question is None:
+            fields = dict(artwork_id=self.state["artwork_id"], label=self.state["label"] or "unknown", classified=False)
+        else:
+            fields = {k: v for k, v in question.items() if k not in ("can_answer", "personal_data")}
+        finished_speech = (completed and not self.state["interrupted"]
+                           and bool(self.state["said"].strip() or self.state["first_audio_at"]))
+        if question:
+            if finished_speech and question["can_answer"] is False:
+                fields["answer"] = "unanswered"
+            elif finished_speech and question["can_answer"] is True:
+                fields["answer"] = "answered"
+            else:
+                fields["answer"] = "unknown"
+        fields.update(channel=self.state["channel"] or "voice",
+                      outcome=self.state["outcome"] or "unknown",
+                      grounded=self.state["grounded"] and bool(self.state["said"].strip()) and bool(heard),
+                      legacy_turn=bool(self.state["said"].strip()) and bool(heard),
+                      first_audio_ms=self.first_audio_ms())
+        self.vlog.event("question", **fields)
+        if (question and question["personal_data"] is False and question["artwork_id"] in self.artworks
+                and question["label"] in (*GROUPS["interest"], "other")):
+            self.vlog.unanswered(fields, heard)
+        self.state["question"] = None
+
+    def clear_question(self):
+        self.state["question"] = None
+        self.state["label"] = self.state["outcome"] = self.state["heard"] = ""
+        self.state["grounded"] = self.state["interrupted"] = False
+
+    def finish_pending(self):
+        self.record_question()
+        self.clear_question()
+        self.state["heard_at"] = self.state["first_audio_at"] = self.state["speech_end_at"] = None
+        self.state["channel"] = ""
+
+    def remember_turn(self, *, completed=True):
         """완료된 답변과 작품·비교 정보를 관람 기억에 반영하고 질문 횟수를 기록한다."""
         said = self.state["said"].strip()
         if not said:
@@ -125,6 +166,12 @@ class LiveConversation:
             # 보내고 답변은 그 뒤에 온다(11/20 실측: 호출 33.31초, 답변 음성 33~34초, 답변 끝 39.3초).
             # 이 자리에서 비우면 방금 적은 라벨과 grounded가 답변 턴에 닿기 전에 사라진다.
             # 한계: 추임새에 함수를 부르고 침묵하면 그 라벨이 다음 질문에 붙을 수 있다.
+            # A completed audio response can have no output transcript. A silent tool turn cannot.
+            if self.state["first_audio_at"] or self.state["interrupted"]:
+                self.record_question(completed=completed)
+                self.clear_question()
+                self.state["heard_at"] = self.state["first_audio_at"] = self.state["speech_end_at"] = None
+                self.state["channel"] = ""
             return
         if (self.mode == "handsfree" and not self.state["comparison_called"]
                 and self.state["artwork_id"] in self.artworks):
@@ -142,15 +189,8 @@ class LiveConversation:
             artwork_id=self.state["artwork_id"], comparison_id=self.state["comparison_id"], reply=said))
         # 말을 한 턴은 모두 기록하되, 사실을 조회한 턴만 grounded=True다. 질문 수는 그 턴만 센다.
         # 라벨·결과는 Live가 보고한 값만 쓰고 답변 글에서 추론하지 않는다(docs/FE1/관람기록_설계.md).
-        if self.state["heard"].strip():
-            self.vlog.event("question", artwork_id=self.state["artwork_id"],
-                            channel=self.state["channel"] or "voice",
-                            label=self.state["label"] or "unknown",
-                            outcome=self.state["outcome"] or "unknown",
-                            grounded=self.state["grounded"],
-                            first_audio_ms=self.first_audio_ms())
-        self.state["label"] = self.state["outcome"] = ""
-        self.state["grounded"] = False
+        self.record_question(completed=completed)
+        self.clear_question()
         self.state["heard"] = self.state["said"] = self.state["comparison_id"] = ""
         self.state["comparison_called"] = False
         self.state["heard_at"] = self.state["first_audio_at"] = self.state["speech_end_at"] = None
@@ -191,8 +231,9 @@ class LiveConversation:
                 "artist": found.get("artist", ""), "source": via}))
             return {
                 "artwork_id": artwork_id,
-                "artwork": (artwork_card(found) if live_config.LIVE_FACTS == "per_question"
+                "artwork": (artwork_card(found, collect_focus=self.vlog.on) if live_config.LIVE_FACTS == "per_question"
                             else build_artwork_context(found)),
+                **({"focus_options": live_config.focus_options(artwork_id)} if self.vlog.on else {}),
                 "introduced": introduced,
                 "returned_from_another_painting": returned,
                 # 다시 듣고 싶다고 할 때도 같은 소개를 할 수 있게 원문은 매번 넘긴다.
@@ -231,12 +272,45 @@ class LiveConversation:
                                         f"({pair['foreign_date']}, {pair['foreign_collection']})",
                     "angle": pair["angle"], "similarities": pair["similarities"],
                     "differences": pair["differences"]}
-        if call.name in ("lookup_facts", "report_question"):
-            # 관람객이 무엇을 물었는지만 기록한다. 질문 원문은 어디에도 남기지 않는다.
-            self.state["label"] = normalize_label(args.get("label"))
-            self.state["outcome"] = normalize_outcome(args.get("outcome"))
-            if call.name == "report_question":
-                self.state["grounded"] = True    # per_artwork: 사실은 이미 줬고, 보고가 질문의 표시다
+        if call.name == "report_question_evidence":
+            question = self.state["question"]
+            if question is None:
+                return {"ok": False}
+            value = args.get("evidence")
+            question["evidence"] = value if value in ("sufficient", "insufficient") else "unknown"
+            can_answer = args.get("can_answer")
+            question["can_answer"] = can_answer if type(can_answer) is bool else None
+            personal_data = args.get("personal_data")
+            question["personal_data"] = personal_data if type(personal_data) is bool else None
+            return {"ok": True}
+        if call.name in ("classify_question", "lookup_facts", "report_question"):
+            label = normalize_label(args.get("label"))
+            old = self.state["question"]
+            artwork_id = self.state["artwork_id"]
+            if old is None or old["artwork_id"] != artwork_id or call.name == "classify_question":
+                old = self.state["question"] = {
+                    "artwork_id": artwork_id, "label": label, "classified": label != "unknown",
+                    "focus": "other", "focus_level": "other", "focus_db": False,
+                    "evidence": "unknown", "can_answer": None, "personal_data": None,
+                }
+            if label != "unknown":
+                old.update(label=label, classified=True)
+            if "focus" in args:
+                focus, level, db = focus_catalog.resolve(artwork_id, args["focus"])
+                old.update(focus=focus, focus_level=level, focus_db=db)
+                if level != "other":
+                    old.pop("topic", None)
+            if old["focus_level"] == "other" and "topic" in args:
+                if topic := focus_catalog.normalize_topic(args.get("topic")):
+                    old["topic"] = topic
+                else:
+                    old.pop("topic", None)
+            self.state["label"] = old["label"]
+            if call.name != "classify_question":
+                self.state["outcome"] = normalize_outcome(args.get("outcome"))
+            if call.name != "lookup_facts":
+                if call.name == "report_question" and self.mode == "handsfree":
+                    self.state["grounded"] = True
                 return {"ok": True}
             found = (None if self.state["pointing_locked"] and not self.state["pointing_artwork"]
                      else self.artworks.get(self.state["artwork_id"]))

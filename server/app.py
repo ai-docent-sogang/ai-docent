@@ -74,7 +74,7 @@ def start_session():
 
 
 @app.post("/api/session/{session_id}/end")
-def end(session_id: str):
+async def end(session_id: str):
     """관람을 끝내고 그 세션의 기억을 지운다. 없는 세션이어도 오류 없이 ok를 돌려준다."""
     live_api.end_visit(session_id)
     return {"ok": True}

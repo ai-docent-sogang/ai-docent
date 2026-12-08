@@ -7,6 +7,8 @@ from .live_context import build_live_instruction, profile_block
 from ..prompts import LIVE_INSTRUCTION
 from ..question_labels import MODEL_LABEL_GUIDE, MODEL_LABELS, MODEL_OUTCOME_GUIDE, MODEL_OUTCOMES
 
+from .. import focus_catalog
+
 UNKNOWN = "unknown"
 
 # 잘못된 환경 변수에는 경고를 남기고 기본값으로 서버를 시작한다.
@@ -118,12 +120,20 @@ def speech_config():
         prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=LIVE_VOICE)))
 
 
-def live_config(art, profile, used_ids, comparisons):
+def live_config(art, profile, used_ids, comparisons, *, collect_focus=False):
     """버튼으로 발화 범위를 지정하는 push 모드 연결 설정."""
+    instruction = build_live_instruction(art, comparisons, profile, used_ids)
+    tools = None
+    if collect_focus:
+        instruction += ("\n" + focus_instruction() + "\nCurrent focus options: " + focus_options(art["artwork_id"])
+                        + "\nReport each question using report_question before answering.")
+        tools = [types.Tool(function_declarations=[
+            _question_declaration(lookup=False, collect_focus=True), _evidence_declaration()])]
     return types.LiveConnectConfig(
         response_modalities=["AUDIO"],
         speech_config=speech_config(),
-        system_instruction=build_live_instruction(art, comparisons, profile, used_ids),
+        system_instruction=instruction,
+        tools=tools,
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
         # 버튼을 누른 동안에만 음성을 보내므로 자동 감지를 끈다.
@@ -138,11 +148,11 @@ def live_config(art, profile, used_ids, comparisons):
     )
 
 
-def _question_declaration():
+def _question_declaration(lookup=None, *, collect_focus=False, name=None):
     """질문마다 부르는 도구. per_question이면 사실 조회 창구, per_artwork이면 기록 보고다."""
-    lookup = LIVE_FACTS == "per_question"
+    lookup = LIVE_FACTS == "per_question" if lookup is None else lookup
     return types.FunctionDeclaration(
-        name="lookup_facts" if lookup else "report_question",
+        name=name or ("lookup_facts" if lookup else "report_question"),
         description=(
             "Call once per visitor question, before you answer. Report how you classified the question "
             + ("and get the verified facts for the current artwork; answer only from the result."
@@ -150,12 +160,46 @@ def _question_declaration():
         parameters=types.Schema(type=types.Type.OBJECT, required=["label"], properties={
             "label": types.Schema(type=types.Type.STRING, enum=list(MODEL_LABELS),
                                   description=MODEL_LABEL_GUIDE),
+            **({
+            "focus": types.Schema(type=types.Type.STRING, enum=list(focus_catalog.all_focus_ids()),
+                                  description="Target. Pick a current artwork option, a shared category, or other."),
+            "topic": types.Schema(type=types.Type.STRING, enum=list(focus_catalog.TOPICS),
+                                  description="Use only for other; omit if no exact allowed match. Never copy visitor information."),
+            } if collect_focus else {}),
             "outcome": types.Schema(type=types.Type.STRING, enum=list(MODEL_OUTCOMES),
                                     description=MODEL_OUTCOME_GUIDE),
         }))
 
 
-def handsfree_tools(artworks, verified_comparisons):
+def _evidence_declaration():
+    return types.FunctionDeclaration(
+        name="report_question_evidence",
+        description=("After reading the verified facts, report whether they support the answer to the "
+                     "core question. If the facts lack the answer or the planned response only addresses "
+                     "part of the question, say so here. Call for the current question before speech."),
+        parameters=types.Schema(type=types.Type.OBJECT, required=["evidence"], properties={
+            "evidence": types.Schema(type=types.Type.STRING, enum=["sufficient", "insufficient", "unknown"]),
+            "can_answer": types.Schema(type=types.Type.BOOLEAN,
+                                       description="False if you will not give the requested core answer"),
+            "personal_data": types.Schema(type=types.Type.BOOLEAN,
+                                          description="True if the question includes any name identifying a visitor, address, contact details or other personal information. If unsure, omit."),
+        }))
+
+
+def focus_options(artwork_id):
+    return ", ".join(f"{e['id']}: {e['name_ko']}" for e in focus_catalog.elements_for(artwork_id))
+
+
+def focus_instruction():
+    return ("For a classified question, report the requested focus using current artwork options. "
+            "If classify_question is available, report the artwork question as soon as you understand "
+            "it, even if no fact lookup is possible or needed. This does not fetch facts. "
+            "After reading the facts, call report_question_evidence before speaking. "
+            "Check evidence for what the visitor actually asked, not merely whether the topic appears. "
+            "Never put names, locations or visitor details in tool arguments.")
+
+
+def handsfree_tools(artworks, verified_comparisons, *, collect_focus=False):
     """작품·비교 보고 도구를 선언하고 ID를 카탈로그의 값으로 제한한다."""
     return [types.Tool(function_declarations=[
         types.FunctionDeclaration(
@@ -176,11 +220,14 @@ def handsfree_tools(artworks, verified_comparisons):
                     type=types.Type.STRING, enum=sorted(verified_comparisons),
                     description="A comparison_id from the current artwork's comparison options."),
             })),
-        _question_declaration(),
+        _question_declaration(collect_focus=collect_focus),
+        *([_question_declaration(lookup=False, collect_focus=True, name="classify_question")]
+          if collect_focus and LIVE_FACTS == "per_question" else []),
+        *([_evidence_declaration()] if collect_focus else []),
     ])]
 
 
-def handsfree_instruction(profile, artworks):
+def handsfree_instruction(profile, artworks, *, collect_focus=False):
     """공통 지시문과 프로필에 전시작 목록과 도구 사용 규칙을 추가한다.
 
     관람 중 작품이 바뀔 때마다 도구 응답으로 작품 근거와 비교 후보를 제공한다.
@@ -230,6 +277,7 @@ def handsfree_instruction(profile, artworks):
            "question, with the label that fits what they asked for and the outcome you are about to give. "
            "This is for the museum's own records and never changes what you say.\n")
         +
+        ((focus_instruction() + "\n") if collect_focus else "") +
         "- Never read ids, labels, or function names aloud.\n"
         "- When the visitor only makes a short backchannel or filler (for example \"mm-hmm\", \"yeah, I see\", "
         "\"uh-huh\"), talks to themselves, or talks with someone else, do not respond at all: produce no "
@@ -239,13 +287,13 @@ def handsfree_instruction(profile, artworks):
     ])
 
 
-def handsfree_config(profile, artworks, verified_comparisons):
+def handsfree_config(profile, artworks, verified_comparisons, *, collect_focus=False):
     """음성 감지와 작품 보고 도구를 사용하는 handsfree 모드 연결 설정."""
     return types.LiveConnectConfig(
         response_modalities=["AUDIO"],
         speech_config=speech_config(),
-        system_instruction=handsfree_instruction(profile, artworks),
-        tools=handsfree_tools(artworks, verified_comparisons),
+        system_instruction=handsfree_instruction(profile, artworks, collect_focus=collect_focus),
+        tools=handsfree_tools(artworks, verified_comparisons, collect_focus=collect_focus),
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
         realtime_input_config=types.RealtimeInputConfig(

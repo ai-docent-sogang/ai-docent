@@ -26,7 +26,7 @@ from ..content import build_artwork_context, load_artworks, load_comparisons
 from ..gemini_client import make_client
 from . import live_config as settings
 from .. import on_view
-from .. import visit_log
+from .. import unanswered_log, visit_log
 from .live_conversation import LiveConversation
 from .live_recognizer_fallback import recognize_unknown
 from .live_transcript import feed_said, flush_said
@@ -35,6 +35,8 @@ from .live_transcript import feed_said, flush_said
 @asynccontextmanager
 async def lifespan(app):
     settings.print_live_config()
+    cleanup_expired()
+    purge_old_unanswered()
     cleaner = asyncio.create_task(clean_idle_sessions())
     try:
         yield
@@ -86,20 +88,36 @@ def cleanup_expired():
             finish_visit_log(sid, "expired")
 
 
+def purge_old_unanswered():
+    # Retention applies to already saved text even when collection has since been disabled.
+    try:
+        unanswered_log.purge(visit_log.log_dir(), time.time())
+    except OSError:
+        print("[visit_log] 보관 기간이 지난 미답 원문 정리 실패")
+
+
 async def clean_idle_sessions():
     while True:
-        cleanup_expired()
         await asyncio.sleep(CLEANUP_INTERVAL_S)
+        cleanup_expired()
+        purge_old_unanswered()
 
 
 def end_visit(session_id):
     """명시적으로 끝낸 관람은 즉시 폐기하고, 아직 남은 연결도 닫는다."""
     sessions.end_session(session_id)
     resume_store.pop(session_id, None)
-    finish_visit_log(session_id, "visit_ended")
     connection = active_connections.get(session_id)
     if connection:
+        if finish := connection.get("finish_pending"):
+            finish()
         connection["close"]()
+    finish_visit_log(session_id, "visit_ended")
+
+
+@router.get("/api/visit-recording")
+async def visit_recording():
+    return {"unanswered_text": unanswered_log.enabled() and visit_log._mode() != "off"}
 
 
 @router.get("/live/status")
@@ -187,9 +205,11 @@ async def live(ws: WebSocket):
     state = conversation.state
     to_browser = conversation.to_browser
     if mode == "push":
-        config = settings.live_config(art, profile, tuple(visit.used_comparison_ids), comparisons)
+        config = settings.live_config(art, profile, tuple(visit.used_comparison_ids), comparisons,
+                                      collect_focus=vlog.on)
     else:
-        config = settings.handsfree_config(profile, visible, conversation.verified_comparisons)
+        config = settings.handsfree_config(profile, visible, conversation.verified_comparisons,
+                                           collect_focus=vlog.on)
     client = make_client()
 
     # 설정과 클라이언트 생성에 성공한 뒤 등록한다. 같은 관람의 이전 연결은 닫는다.
@@ -199,6 +219,7 @@ async def live(ws: WebSocket):
     if previous:
         previous["close"]()
     connection = {"close": lambda: loop.call_soon_threadsafe(kicked.set),
+                  "finish_pending": conversation.finish_pending,
                   "state": state, "reconnects": 0}
     active_connections[sid] = connection
 
@@ -332,7 +353,7 @@ async def live(ws: WebSocket):
                             call.args = {"artwork_id": found}
                             via = "recognizer"
                     result = conversation.answer_tool_call(call, via)
-                    print(f"[live] 함수 {call.name}({json.dumps(call.args or {}, ensure_ascii=False)})"
+                    print(f"[live] 함수 {call.name}"
                           f" → {result.get('artwork_id') or result.get('comparison_id') or result.get('error', '')}"[:200])
                     responses.append(types.FunctionResponse(id=call.id, name=call.name, response=result))
                 if responses:
@@ -350,8 +371,10 @@ async def live(ws: WebSocket):
             if c is None:
                 continue
             if c.interrupted:
+                state["interrupted"] = True
                 # 관람객이 답을 끊었다. 폰은 재생 중인 소리를 바로 멈춰야 한다.
                 conversation.push_said(flush_said(state))
+                conversation.remember_turn(completed=False)
                 await end_opening_turn(session)
                 to_browser.put_nowait(("text", {"type": "interrupted"}))
                 vlog.event("quality", issue="interrupted")
@@ -407,8 +430,9 @@ async def live(ws: WebSocket):
         if state["turn_open"]:
             state["turn_open"] = False
             conversation.push_said(flush_said(state))
-            conversation.remember_turn()  # 반쯤 받은 답도 들려준 만큼은 기록에 남긴다
+            conversation.remember_turn(completed=False)
             to_browser.put_nowait(("text", {"type": "turn_complete"}))
+        conversation.finish_pending()
         if announce:
             to_browser.put_nowait(("text", {
                 "type": "reconnecting", "kept_conversation": kept_conversation}))
@@ -426,6 +450,8 @@ async def live(ws: WebSocket):
             # 대화는 잃었지만 어느 그림 앞이었는지는 안다. 함수 호출 전에도 그 작품으로 이어 말하게 사실을 넘긴다.
             cue += (f"\n[The visitor was looking at {state['artwork_id']}. Until the camera shows otherwise, "
                     f"talk about it using only these facts.]\n{build_artwork_context(known)}")
+            if vlog.on:
+                cue += f"\nCurrent focus options: {settings.focus_options(state['artwork_id'])}"
         return cue
 
     async def gemini_sessions():
@@ -534,6 +560,7 @@ receive()는 한 턴마다 끝나므로 연결이 유지되는 동안 반복해�
     except WebSocketDisconnect:
         pass
     finally:
+        conversation.finish_pending()
         await pointing.close()
         # 종료 시점부터 재개 유효 시간을 센다. 새 연결의 핸들은 덮어쓰지 않는다.
         ended = sessions.get_session(sid) is not visit

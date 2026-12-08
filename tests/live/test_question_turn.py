@@ -156,9 +156,9 @@ try:
         c.remember_turn()
         rows = questions(tmp)
         check("report_question이 grounded 표시가 된다", rows and rows[0]["grounded"] is True)
-        names = [f.name for t in live_config.handsfree_tools(relay.artworks, {})
+        names = [f.name for t in live_config.handsfree_tools(relay.artworks, {}, collect_focus=True)
                  for f in t.function_declarations]
-        check("도구 선언이 report_question이다", names[-1] == "report_question", str(names))
+        check("도구 선언이 report_question이다", "report_question" in names and "report_question_evidence" in names, str(names))
 finally:
     live_config.LIVE_FACTS = "per_question"
 
@@ -186,6 +186,58 @@ with tempfile.TemporaryDirectory() as tmp:
     got = result(c, "report_comparison", comparison_id="C_NOT_REAL")
     check("거절된 비교는 질문으로 세지 않는다", got.get("ok") is False and c.state["grounded"] is False,
           str(got)[:80])
+
+print("\n10. 답변 없는 작품 질문도 새 기록으로 남는다")
+with tempfile.TemporaryDirectory() as tmp:
+    c = talk(tmp)
+    c.state["heard"] = "그림의 신발은 왜 저기에 있나요?"
+    result(c, "lookup_facts", label="meaning", focus="shoes")
+    c.remember_turn()   # function response may produce an intermediate silent turn
+    check("말 없는 도구 턴에서는 확정하지 않는다", questions(tmp) == [])
+    c.finish_pending()
+    c.finish_pending()
+    row, = questions(tmp)
+    check("끊긴 작품 질문 하나만 남기고 조회 기반 집계는 유지",
+          row["classified"] is True and row["grounded"] is False and row["legacy_turn"] is False)
+    check("근거 없이 끊긴 질문은 판정 불가", row["evidence"] == row["answer"] == "unknown")
+    check("현재 작품 대상이 남는다", row["focus"] == "shoes" and row["focus_db"] is True)
+
+print("\n11. 대상은 있지만 핵심 질문의 근거가 부족할 수 있다")
+with tempfile.TemporaryDirectory() as tmp:
+    c = talk(tmp)
+    c.state["heard"] = "그 신발의 소재는 무엇인가요?"
+    result(c, "lookup_facts", label="fact", focus="shoes")
+    result(c, "report_question_evidence", evidence="insufficient", can_answer=False, personal_data=False)
+    c.state["said"] = "그림 오른쪽에 있지만 소재는 확인할 수 없습니다."
+    c.remember_turn()
+    row, = questions(tmp)
+    check("대상 자료와 질문 근거는 구별한다",
+          row["focus_db"] is True and row["evidence"] == "insufficient" and row["answer"] == "unanswered")
+    check("개인정보 판정 자체는 기록에 넣지 않는다", "personal_data" not in row)
+
+print("\n12. 기본 handsfree 방식에는 조회가 없는 독립 분류가 있다")
+with tempfile.TemporaryDirectory() as tmp:
+    c = talk(tmp)
+    names = {f.name for t in live_config.handsfree_tools(relay.artworks, {}, collect_focus=True)
+             for f in t.function_declarations}
+    check("기본 도구가 독립 분류를 제공한다", "classify_question" in names)
+    c.state["heard"] = "오른쪽 신발 말이에요."
+    c.state["said"] = "네, 오른쪽에 두 켤레가 있습니다."
+    result(c, "classify_question", label="meaning", focus="shoes")
+    c.remember_turn()
+    row, = questions(tmp)
+    check("조회 없이 분류된 질문이 새 집계에 남고 기존 조회 수는 그대로",
+          row["classified"] and row["label"] == "meaning" and row["focus"] == "shoes"
+          and row["grounded"] is False)
+with tempfile.TemporaryDirectory() as tmp:
+    c = talk(tmp)
+    result(c, "classify_question", label="meaning", focus="shoes")
+    result(c, "lookup_facts", label="meaning")
+    c.state["heard"], c.state["said"] = "Why those shoes?", "The record explains only their location."
+    c.remember_turn()
+    row, = questions(tmp)
+    check("후속 조회에서 대상을 생략해도 먼저 분류한 대상은 유지한다",
+          row["grounded"] and row["focus"] == "shoes")
 
 print(f"\n질문 턴 시험: 통과 {PASS}건, 실패 {FAIL}건")
 if FAIL:

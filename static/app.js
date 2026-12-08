@@ -115,11 +115,31 @@ function liveHandlers() {
     },
   };
 }
+const consentBox = $("question-consent");
+const consentInput = $("question-consent-input");
+let mayRecordQuestionText = false;
+
+function updateQuestionConsent() {
+  if (!consentBox || !consentInput) return;
+  consentBox.hidden = !mayRecordQuestionText || $("age-select").value === "10-19";
+  if (consentBox.hidden) consentInput.checked = false;
+}
+
+if (consentBox) {
+  $("age-select").addEventListener("change", updateQuestionConsent);
+  fetch("/api/visit-recording").then((result) => result.ok ? result.json() : {})
+    .then((settings) => {
+      mayRecordQuestionText = settings.unanswered_text === true;
+      updateQuestionConsent();
+    }).catch(() => {});
+}
+
 // 성공하면 true(인사는 Live가 말한다). 실패하면 false — 부른 쪽이 기존 인사·버튼 방식으로 계속한다.
 async function startLive(conversation, session) {
   setStatus("Connecting to your guide…");
   // 값 이름 맞추기는 11/18 회의 의제. 지금은 화면 선택값을 그대로 보낸다.
-  const profile = { country: $("region-select").value, age_group: $("age-select").value, language: "ko" };
+  const profile = { country: $("region-select").value, age_group: $("age-select").value, language: "ko",
+    text_consent: Boolean(consentBox && !consentBox.hidden && consentInput.checked) };
   try {
     await conversation.open({ sessionId: session.session_id, profile, stream });
     live = conversation;

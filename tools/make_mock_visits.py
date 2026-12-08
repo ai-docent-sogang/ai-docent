@@ -30,13 +30,14 @@ QUALITY_ISSUES = ["reconnect", "resumed", "interrupted", "phone_closed", "replac
 
 def make(out, visits, seed):
     os.environ.update(LIVE_VISIT_LOG="team", LIVE_VISIT_SOURCE_KIND="mock", LIVE_VISIT_DIR=str(out))
-    from server import visit_log   # 환경 변수를 정한 뒤에 부른다
+    from server import focus_catalog, visit_log   # 환경 변수를 정한 뒤에 부른다
 
     rng = random.Random(seed)
     for _ in range(visits):
         # 화면 선택값(지역·연령 구간)도 난수로 고른다. 운영 화면의 관람객 구성 카드를 채운다.
         profile = {"country": rng.choice(visit_log.REGIONS[:4] + ("",)),
-                   "age_group": rng.choice(visit_log.AGE_GROUPS)}
+                   "age_group": rng.choice(visit_log.AGE_GROUPS),
+                   "guide_style": rng.choice(visit_log.GUIDE_STYLES)}
         log = visit_log.start(mode="handsfree", model="gemini-3.8-live", voice="Kore", profile=profile)
         path = rng.sample(ARTWORKS, rng.randint(1, 4))
         if rng.random() < 0.3:
@@ -46,8 +47,15 @@ def make(out, visits, seed):
             for _ in range(rng.randint(1, 4)):
                 label = rng.choices(LABELS, LABEL_WEIGHTS)[0]
                 grounded = label not in ("unknown", "other")
+                chosen = rng.choice(focus_catalog.elements_for(art))["id"] if rng.random() < 0.8 else "other"
+                focus, level, db = focus_catalog.resolve(art, chosen)
+                evidence = rng.choice(["sufficient"] * 8 + ["unknown", "insufficient"])
                 log.event("question", artwork_id=art, channel=rng.choice(["voice"] * 5 + ["text"]), label=label,
                           outcome=rng.choice(OUTCOMES) if grounded else "unknown", grounded=grounded,
+                          classified=label != "unknown", focus=focus, focus_level=level, focus_db=db,
+                          evidence=evidence,
+                          answer="answered" if evidence == "sufficient" else "unknown",
+                          **({"topic": rng.choice(focus_catalog.TOPICS)} if level == "other" else {}),
                           first_audio_ms=rng.choice([-1] + [rng.randint(900, 2800) for _ in range(9)]))
                 if label == "comparison" and art in COMPARISON_OF:
                     log.event("comparison", artwork_id=art, comparison_id=COMPARISON_OF[art], via="function")

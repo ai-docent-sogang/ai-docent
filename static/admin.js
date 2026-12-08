@@ -29,7 +29,7 @@ export const REGION_NAMES = {
   "north-america": "북미", europe: "유럽", china: "중국", japan: "일본",
   other: "그 밖", unset: "선택 없음", unrecorded: "기록 이전",
 };
-export const AGE_NAMES = { unset: "선택 없음", unrecorded: "기록 이전" };
+export const AGE_NAMES = { teen: "10대", young_adult: "20~39세", middle: "40~59세", senior: "60세 이상", none: "선택 없음", unset: "선택 없음", unrecorded: "기록 이전" };
 
 /** 숫자 칸. 실제 관람객 자료에서 서버가 숨긴 작은 칸(null)은 `<5`로 찍는다. */
 export function count(value) {
@@ -216,7 +216,7 @@ if (typeof document !== "undefined") {
     const small = (stats.profiles || {}).small_cell;
     $("profiles").innerHTML = `<h2>관람객 구성 (화면 선택값)</h2>
       <p class="sub">지역</p>${profileList("region")}
-      <p class="sub" style="margin-top:16px">연령</p>${profileList("age_group")}
+      <p class="sub" style="margin-top:16px">연령</p>${profileList(stats.profiles?.age_band ? "age_band" : "age_group")}
       <p class="details">${esc((stats.profiles || {}).note || "")}${
         small ? ` · 실제 관람객 자료라 ${small}건 미만 칸은 &lt;5로 숨겼다` : ""} · 지역×연령 교차표는 만들지 않는다</p>`;
 
@@ -247,6 +247,50 @@ if (typeof document !== "undefined") {
 
   function artworks() {
     return artworkRows(stats).map((row, i) => ({ ...row, entry: stats.artworks[i] }));
+  }
+
+  function renderFocusStats() {
+    const root = $("focus-stats");
+    if (!root) return;
+    const focus = stats.question_focus;
+    if (!focus) { root.innerHTML = ""; return; }
+    const table = (head, rows) => !rows.length ? '<p class="xs muted">기록 없음</p>' :
+      `<div class="table-scroll"><table><thead><tr>${head.map((x) => `<th>${esc(x)}</th>`).join("")}
+      </tr></thead><tbody>${rows.map((row) => `<tr>${row.map((x) => `<td>${esc(x ?? "—")}</td>`).join("")}</tr>`)
+      .join("")}</tbody></table></div>`;
+    const cards = [
+      ["작품별 세부 대상", ["작품", "대상", "질문"], focus.artwork_focus.map((r) => [r.artwork_id, r.focus, r.questions])],
+      ["작품별 미답", ["작품", "미답"], focus.artwork_gaps.map((r) => [r.artwork_id, r.questions])],
+      ["의도와 대상", ["작품", "라벨", "대상", "질문"], focus.label_focus.map((r) => [r.artwork_id, r.label, r.focus, r.questions])],
+      ["해설 방식과 질문 라벨", ["방식", "라벨", "질문"], focus.guide_style_labels.map((r) => [r.guide_style, r.label, r.questions])],
+      ...[["연령대별 질문 관람", focus.age_question_rates],
+        ["언어별 근거 부족 관람", focus.language_evidence_gap_rates],
+        ["비교 문화권별 후속 질문", focus.region_followup_rates]]
+        .map(([title, entries]) => [title, ["설정", "해당", "대상"], entries.map((r) => [r.value, r.numerator, r.n])]),
+    ];
+    root.innerHTML = `<h2>질문 라벨별 상위 대상</h2>
+      <p class="details">${esc(focus.note)} · 분류 누락 ${esc(focus.unclassified_turns)}턴. &lt;5는 소수 건수, —는 숨긴 값을 추정할 수 있어 함께 가린 값입니다.</p>
+      <button id="download-focus" type="button">질문 대상 집계 JSON 저장</button>
+      ${Object.entries(focus.top_by_label).map(([label, entries]) => `<h3>${esc(label)}</h3>${
+        table(["작품", "대상", "전체", "미답", "판정 불가"],
+          entries.map((r) => [r.artwork_id, r.focus_name || r.focus, r.total, r.unanswered, r.indeterminate]))}`).join("")}
+      <h2>별도 집계한 기타 대상</h2>
+      <p class="details">${esc(focus.note)}</p>
+      ${table(["라벨", "주제", "질문", "라벨 미답 합계"], focus.other_by_label.flatMap((r) =>
+        [[r.label, "전체 기타 대상", null, r.unanswered],
+          ...r.topics.map((t) => [r.label, t.topic, t.count, null]),
+          ...(r.remaining ? [[r.label, "기타", r.remaining, null]] : [])]))}
+      ${cards.map(([title, head, rows]) => `<details><summary>${esc(title)}</summary>
+        <p class="details">${esc(focus.note)}</p>${table(head, rows)}</details>`).join("")}`;
+    $("download-focus").addEventListener("click", () => {
+      const report = { source_kind: stats.source_kind, range: stats.range, question_focus: focus };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "visitor-question-focus.json";
+      link.click();
+      URL.revokeObjectURL(url);
+    });
   }
 
   function renderLabels() {
@@ -307,6 +351,7 @@ if (typeof document !== "undefined") {
       });
       renderDashboard();
       renderLabels();
+      renderFocusStats();
       $("status").textContent = `자료 종류: ${stats.source_kind}`;
     } catch (error) {
       $("status").textContent = String(error);
