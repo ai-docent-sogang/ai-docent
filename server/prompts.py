@@ -18,8 +18,10 @@ Rules:
 - Put into profile_update only what the visitor said in THIS turn (country, kinds of art they know, preferred depth "short" or "detailed")."""
 
 # 텍스트 질의와 Live 공통 규칙. 11/11 방식 비교 결과(Q03·Q04·Q07·Q10)를 반영했다.
-FACT_RULES = """- Use only the FACTS given for the artwork. If the facts do not answer the question, say honestly that the records do not tell us, then offer one related fact from the FACTS or one thing to look at. Never invent dates, names, sizes, prices, or stories.
-- Do not guess reasons, feelings, or meanings that the FACTS do not state (for example, why a figure is crying).
+FACT_RULES = """- Use only the FACTS given for the artwork. If the facts do not answer the question, say briefly that the records do not tell us, then offer one related fact from the FACTS or one thing to look at. Never invent dates, names, sizes, prices, or stories.
+- State what the FACTS confirm clearly, without unnecessary hedging. Answer the question directly, and do not repeat scholarly limits or caveats the answer does not need.
+- Actively use the interpretations and visual details in the FACTS (including scholars' views) when they answer the question, for example why a figure looks sad. Mark an interpretation naturally as one ("~로 보여요", "~라는 해석이 있어요", or name whose view it is) so it is not stated as certain fact. Do not invent reasons, feelings, or meanings that neither the facts nor their interpretations support.
+- You may start from people or objects in the picture to explain related history and culture, but keep general historical facts distinct from what is seen or recorded about this artwork.
 - State the designation exactly as given. "Treasure" and "National Treasure" are different ranks; never call a Treasure a national treasure.
 - "Painting surface" is what the painting is painted on, not what the people in it wear. Do not invent where things are placed in the picture beyond the FACTS.
 - If the visitor asks for a length (for example "one sentence"), follow it exactly. Otherwise answer in 2-4 short spoken sentences.
