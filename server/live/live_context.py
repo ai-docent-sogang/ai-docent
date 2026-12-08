@@ -95,8 +95,7 @@ def profile_block(profile):
         lines.append(f"- Purpose of visit: {purpose_name}. {PURPOSE_STYLE[purpose]} These length and "
                      "ending rules apply to answers after the introduction and replace the default answer "
                      "length and closing invitation. They never change the introduction itself, which is "
-                     "said exactly as written, and they do not cancel offering the first suggested question "
-                     "after the introduction.")
+                     "said exactly as written.")
     lines.append(f"- {PRIORITY_RULE}")
     return "VISITOR PROFILE:\n" + "\n".join(lines)
 
@@ -106,14 +105,6 @@ def persona_intro(art, profile):
     purpose = (profile or {}).get("visit_purpose")
     text = (art.get(f"intro_{purpose}") or "").strip() if purpose in PURPOSE_STYLE else ""
     return text or (art.get("initial_description") or "").strip()
-
-
-def persona_questions(art, profile):
-    """방문 유형별 추천 질문(`questions_<유형>`, `|`로 구분) 최대 3개. 없으면 빈 목록."""
-    purpose = (profile or {}).get("visit_purpose")
-    if purpose not in PURPOSE_STYLE:
-        return []
-    return [q.strip() for q in (art.get(f"questions_{purpose}") or "").split("|") if q.strip()][:3]
 
 
 def comparison_block(comparisons, artwork_id, profile, used_ids=()):

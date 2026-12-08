@@ -17,7 +17,7 @@ import sys
 from server.content import load_artworks, load_comparisons
 from server.gemini_client import make_client
 from server.live import live_config
-from server.live.live_context import persona_intro, persona_questions
+from server.live.live_context import persona_intro
 
 _argv, sys.argv = sys.argv, sys.argv[:1]   # intro_check가 불러올 때 실행 인자를 읽으므로 잠시 비운다.
 from tools.live.intro_check import CUE, as_written, make_conversation, one_turn  # noqa: E402
@@ -54,12 +54,7 @@ async def run(client, art_id, purpose, artworks, comparisons):
     async with client.aio.live.connect(model=live_config.LIVE_MODEL, config=config) as session:
         intro = await one_turn(session, conv, CUE.format(title=artworks[art_id]["title_en"]))
         follow = await one_turn(session, conv, FOLLOW_UP.get(art_id, DEFAULT_FOLLOW_UP))
-    sent = []
-    while not conv.to_browser.empty():
-        _, msg = conv.to_browser.get_nowait()
-        if isinstance(msg, dict) and msg.get("type") == "suggested_questions":
-            sent = msg["questions"]
-    return intro, follow, sent
+    return intro, follow
 
 
 def main():
@@ -74,10 +69,9 @@ def main():
         for purpose in TYPES:
             profile = {"visit_purpose": purpose}
             original = persona_intro(artworks[art_id], profile)
-            questions = persona_questions(artworks[art_id], profile)
             print(f"== {purpose}  (유형별 문구: {'있음' if artworks[art_id].get(f'intro_{purpose}') else '없음 → 기본 소개'})")
             try:
-                intro, follow, sent = asyncio.run(run(client, art_id, purpose, artworks, comparisons))
+                intro, follow = asyncio.run(run(client, art_id, purpose, artworks, comparisons))
             except Exception as e:
                 print(f"  오류: {str(e)[:200]}")
                 continue
@@ -85,7 +79,6 @@ def main():
             hedges = len(re.findall(HEDGES, follow["answer"]))
             print(f"  소개({intro['speech_s']}초) [원문 그대로: {as_written(intro['answer'], original)}]: {intro['answer']}")
             print(f"  소개 마지막 문장: {last}")
-            print(f"  화면 추천 질문: {sent or '(없음)'}  [DB: {len(questions)}개]")
             print(f"  후속 답({follow['speech_s']}초, {sentences(follow['answer'])}문장, 유보 표현 {hedges}개): {follow['answer']}")
 
 

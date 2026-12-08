@@ -233,9 +233,6 @@ class LiveConversation:
             self.to_browser.put_nowait(("text", {
                 "type": "artwork", "artwork_id": artwork_id, "artwork_title": found["title_en"],
                 "artist": found.get("artist", ""), "source": via}))
-            # 추천 질문 기능은 12/9 시연에서 끈다(팀 결정 12/8). 화면 버튼이 생기면 아래를 다시 켠다(BE1).
-            # questions = persona_questions(found, self.profile)
-            # self.to_browser.put_nowait(("text", {"type": "suggested_questions", ...}))
             return {
                 "artwork_id": artwork_id,
                 "artwork": (artwork_card(found, collect_focus=self.vlog.on) if live_config.LIVE_FACTS == "per_question"
