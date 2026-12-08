@@ -20,6 +20,7 @@ class Session:
     used_comparison_ids: list = field(default_factory=list)  # 같은 비교를 반복하지 않으려고 기록
     history: list = field(default_factory=list)  # [{"visitor": 관람객 말, "docent": 도슨트 답}, ...]
     last_active_at: float = field(default_factory=time.monotonic, repr=False)
+    live_voice: str = ""
 
     def touch(self):
         self.last_active_at = time.monotonic()

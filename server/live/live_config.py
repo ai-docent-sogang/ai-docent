@@ -3,7 +3,7 @@ import os
 
 from google.genai import types
 
-from .live_context import build_live_instruction, profile_block
+from .live_context import AGE_GROUPS, build_live_instruction, profile_block
 from ..prompts import LIVE_INSTRUCTION
 from ..question_labels import MODEL_LABEL_GUIDE, MODEL_LABELS, MODEL_OUTCOME_GUIDE, MODEL_OUTCOMES
 
@@ -44,6 +44,27 @@ def _env_choice(name, default, allowed):
 
 LIVE_MODEL = _env_text("LIVE_MODEL", "gemini-3.8-live")
 LIVE_VOICE = _env_text("LIVE_VOICE", "Kore")
+
+
+PURPOSE_VOICES = {
+    "facilitator": _env_text("LIVE_VOICE_FACILITATOR", "Sulafat"),
+    "experience_seeker": _env_text("LIVE_VOICE_EXPERIENCE_SEEKER", "Laomedeia"),
+    "professional_hobbyist": _env_text("LIVE_VOICE_PROFESSIONAL_HOBBYIST", "Charon"),
+}
+AGE_VOICES = {
+    "teen": _env_text("LIVE_VOICE_TEEN", ""),
+    "adult": _env_text("LIVE_VOICE_ADULT", ""),
+    "senior": _env_text("LIVE_VOICE_SENIOR", ""),
+}
+
+
+def voice_for_visit(profile):
+    """An explicit age override takes precedence over the visit-purpose voice."""
+    age = profile.get("age_group") or profile.get("age")
+    age_voice = AGE_VOICES.get(AGE_GROUPS.get(age, age)) if isinstance(age, str) else None
+    purpose = profile.get("visit_purpose")
+    purpose_voice = PURPOSE_VOICES.get(purpose) if isinstance(purpose, str) else None
+    return age_voice or purpose_voice or LIVE_VOICE
 
 
 # 짧은 추임새를 발화로 감지하는 빈도를 줄인다. Live 문서의 종료 무음 권장 범위는 500~800ms다.
@@ -115,13 +136,13 @@ GREETING_CUE = ("[The visitor has just started the tour and is listening. Greet 
                 "they like (they already chose this on the start screen). Do not describe any painting yet.]")
 
 
-def speech_config():
+def speech_config(voice=None):
     """두 모드의 공통 음성 설정 (google-genai 2.34.0의 SpeechConfig 참고)."""
     return types.SpeechConfig(voice_config=types.VoiceConfig(
-        prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=LIVE_VOICE)))
+        prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice or LIVE_VOICE)))
 
 
-def live_config(art, profile, used_ids, comparisons, *, collect_focus=False):
+def live_config(art, profile, used_ids, comparisons, *, collect_focus=False, voice=None):
     """버튼으로 발화 범위를 지정하는 push 모드 연결 설정."""
     instruction = build_live_instruction(art, comparisons, profile, used_ids)
     tools = None
@@ -132,7 +153,7 @@ def live_config(art, profile, used_ids, comparisons, *, collect_focus=False):
             _question_declaration(lookup=False, collect_focus=True), _evidence_declaration()])]
     return types.LiveConnectConfig(
         response_modalities=["AUDIO"],
-        speech_config=speech_config(),
+        speech_config=speech_config(voice),
         system_instruction=instruction,
         tools=tools,
         input_audio_transcription=types.AudioTranscriptionConfig(),
@@ -297,11 +318,11 @@ def handsfree_instruction(profile, artworks, *, collect_focus=False):
     ])
 
 
-def handsfree_config(profile, artworks, verified_comparisons, *, collect_focus=False):
+def handsfree_config(profile, artworks, verified_comparisons, *, collect_focus=False, voice=None):
     """음성 감지와 작품 보고 도구를 사용하는 handsfree 모드 연결 설정."""
     return types.LiveConnectConfig(
         response_modalities=["AUDIO"],
-        speech_config=speech_config(),
+        speech_config=speech_config(voice),
         system_instruction=handsfree_instruction(profile, artworks, collect_focus=collect_focus),
         tools=handsfree_tools(artworks, verified_comparisons, collect_focus=collect_focus),
         input_audio_transcription=types.AudioTranscriptionConfig(),

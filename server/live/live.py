@@ -183,12 +183,15 @@ async def live(ws: WebSocket):
     # 서버를 다시 켜서 사라졌으면 새로 만들고 ready에 담아 돌려준다(폰이 요약 화면에 쓴다).
     visit = sessions.get_session(first.get("session_id") or "") or sessions.create_session()
     sid = visit.session_id
+    if not visit.live_voice:
+        visit.live_voice = settings.voice_for_visit(profile)
+    voice = visit.live_voice
 
     # 관람 기록은 관람 하나에 하나다. 기록은 기본 비활성이고 허용 필드는 visit_log.ALLOWED에 있다.
     vlog = visit_logs.get(sid)
     if vlog is None:
         vlog = visit_logs[sid] = visit_log.start(
-            mode=mode, model=settings.LIVE_MODEL, voice=settings.LIVE_VOICE,
+            mode=mode, model=settings.LIVE_MODEL, voice=voice,
             ui_lang=str(profile.get("language") or "en")[:16], profile=profile)
 
     # 다시 붙는 폰이면 저장해 둔 재개 핸들과 작품을 이어받는다.
@@ -207,10 +210,10 @@ async def live(ws: WebSocket):
     to_browser = conversation.to_browser
     if mode == "push":
         config = settings.live_config(art, profile, tuple(visit.used_comparison_ids), comparisons,
-                                      collect_focus=vlog.on)
+                                      collect_focus=vlog.on, voice=voice)
     else:
         config = settings.handsfree_config(profile, visible, conversation.verified_comparisons,
-                                           collect_focus=vlog.on)
+                                           collect_focus=vlog.on, voice=voice)
     client = make_client()
 
     # 설정과 클라이언트 생성에 성공한 뒤 등록한다. 같은 관람의 이전 연결은 닫는다.
@@ -490,7 +493,7 @@ receive()는 한 턴마다 끝나므로 연결이 유지되는 동안 반복해�
                         "type": "ready" if first_time else "reconnected",
                         "model": settings.LIVE_MODEL,
                         "mode": mode,
-                        "voice": settings.LIVE_VOICE,
+                        "voice": voice,
                         **({"artwork_title": art["title_en"]} if art else {}),
                         "session_id": visit.session_id,
                         # 핸들 없이 새로 붙었으면 앞 대화를 잃었다는 뜻이다. 폰이 안내를 바꿀 수 있게 알린다.
