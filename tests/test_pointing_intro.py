@@ -8,6 +8,7 @@ from server import session as sessions
 from server.content import load_artworks, load_comparisons
 from server.live.live_conversation import LiveConversation
 from server.live.pointing import PointingSelection
+from server.visit_log import NullLog
 
 
 class PointingIntroTests(unittest.IsolatedAsyncioTestCase):
@@ -15,7 +16,7 @@ class PointingIntroTests(unittest.IsolatedAsyncioTestCase):
         self.visit=sessions.create_session()
         self.conv=LiveConversation(mode='handsfree', artwork_id='', profile={}, visit=self.visit,
             artworks=load_artworks(), comparisons=load_comparisons(), resume_store={},
-            vlog=SimpleNamespace(event=lambda *a,**kw:None))
+            vlog=NullLog())
         self.sent=[]
         async def send(**kwargs):self.sent.append(kwargs)
         self.selection=PointingSelection(self.conv,None,lambda:SimpleNamespace(send_client_content=send))

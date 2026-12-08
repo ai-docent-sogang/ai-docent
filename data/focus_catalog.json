@@ -1,0 +1,559 @@
+{
+  "season_id": "2026-12-pilot",
+  "L1": [
+    "whole",
+    "figure",
+    "animal_plant",
+    "nature",
+    "object",
+    "text",
+    "seal",
+    "composition",
+    "material_format",
+    "condition_display",
+    "off_artwork"
+  ],
+  "artworks": {
+    "JS_INWANG": {
+      "elements": [
+        {
+          "id": "chima_rock",
+          "name_ko": "치마바위",
+          "l1": "nature",
+          "evidence": "치마바위",
+          "db": true
+        },
+        {
+          "id": "mountain_mist",
+          "name_ko": "안개",
+          "l1": "nature",
+          "evidence": "안개",
+          "db": true
+        },
+        {
+          "id": "trees",
+          "name_ko": "나무",
+          "l1": "animal_plant",
+          "evidence": "나무",
+          "db": true
+        },
+        {
+          "id": "viewpoint",
+          "name_ko": "부감법",
+          "l1": "composition",
+          "evidence": "부감법",
+          "db": true
+        },
+        {
+          "id": "title",
+          "name_ko": "인왕제색",
+          "l1": "text",
+          "evidence": "인왕제색",
+          "db": true
+        },
+        {
+          "id": "seals",
+          "name_ko": "사각 인장",
+          "l1": "seal",
+          "evidence": "사각 인장",
+          "db": true
+        }
+      ],
+      "l1_db": {
+        "whole": true,
+        "nature": true,
+        "animal_plant": true,
+        "composition": true,
+        "text": true,
+        "seal": true
+      }
+    },
+    "KHD_SSIREUM": {
+      "elements": [
+        {
+          "id": "wrestlers",
+          "name_ko": "두 씨름꾼",
+          "l1": "figure",
+          "evidence": "두 씨름꾼",
+          "db": true
+        },
+        {
+          "id": "spectators",
+          "name_ko": "관중",
+          "l1": "figure",
+          "evidence": "관중",
+          "db": true
+        },
+        {
+          "id": "taffy_vendor",
+          "name_ko": "엿장수",
+          "l1": "figure",
+          "evidence": "엿장수",
+          "db": true
+        },
+        {
+          "id": "shoes",
+          "name_ko": "신발 두 켤레",
+          "l1": "object",
+          "evidence": "신발 두 켤레",
+          "db": true
+        },
+        {
+          "id": "spectator_hand",
+          "name_ko": "엄지손가락",
+          "l1": "figure",
+          "evidence": "엄지손가락",
+          "db": true
+        },
+        {
+          "id": "wrestling_style",
+          "name_ko": "바씨름",
+          "l1": "whole",
+          "evidence": "바씨름",
+          "db": true
+        }
+      ],
+      "l1_db": {
+        "whole": true,
+        "figure": true,
+        "object": true
+      }
+    },
+    "KHD_SEODANG": {
+      "elements": [
+        {
+          "id": "crying_student",
+          "name_ko": "우는 아이",
+          "l1": "figure",
+          "evidence": "우는 아이",
+          "db": true
+        },
+        {
+          "id": "teacher",
+          "name_ko": "훈장",
+          "l1": "figure",
+          "evidence": "훈장",
+          "db": true
+        },
+        {
+          "id": "schoolmates",
+          "name_ko": "다른 학동들",
+          "l1": "figure",
+          "evidence": "다른 학동들",
+          "db": true
+        },
+        {
+          "id": "ink_lines",
+          "name_ko": "간결한 먹선",
+          "l1": "material_format",
+          "evidence": "간결한 먹선",
+          "db": true
+        },
+        {
+          "id": "folds",
+          "name_ko": "옷 주름",
+          "l1": "object",
+          "evidence": "옷 주름",
+          "db": true
+        }
+      ],
+      "l1_db": {
+        "whole": true,
+        "figure": true,
+        "material_format": true,
+        "object": true
+      }
+    },
+    "KSH_SELF": {
+      "elements": [
+        {
+          "id": "portrait_pose",
+          "name_ko": "바닥에 앉은",
+          "l1": "figure",
+          "evidence": "바닥에 앉은",
+          "db": true
+        },
+        {
+          "id": "hat",
+          "name_ko": "오사모",
+          "l1": "object",
+          "evidence": "오사모",
+          "db": true
+        },
+        {
+          "id": "robe",
+          "name_ko": "야복",
+          "l1": "object",
+          "evidence": "야복",
+          "db": true
+        },
+        {
+          "id": "belt",
+          "name_ko": "세조대",
+          "l1": "object",
+          "evidence": "세조대",
+          "db": true
+        },
+        {
+          "id": "wrinkles",
+          "name_ko": "얼굴의 주름",
+          "l1": "figure",
+          "evidence": "얼굴의 주름",
+          "db": true
+        },
+        {
+          "id": "self_eulogy",
+          "name_ko": "자찬문",
+          "l1": "text",
+          "evidence": "자찬문",
+          "db": true
+        },
+        {
+          "id": "seals",
+          "name_ko": "붉은 인장",
+          "l1": "seal",
+          "evidence": "붉은 인장",
+          "db": true
+        }
+      ],
+      "l1_db": {
+        "whole": true,
+        "figure": true,
+        "object": true,
+        "text": true,
+        "seal": true
+      }
+    },
+    "KJH_SEHAN": {
+      "elements": [
+        {
+          "id": "pine_cypress",
+          "name_ko": "네 그루의 나무",
+          "l1": "animal_plant",
+          "evidence": "네 그루의 나무",
+          "db": true
+        },
+        {
+          "id": "house",
+          "name_ko": "집 한 채",
+          "l1": "object",
+          "evidence": "집 한 채",
+          "db": true
+        },
+        {
+          "id": "dedication",
+          "name_ko": "헌사",
+          "l1": "text",
+          "evidence": "헌사",
+          "db": true
+        },
+        {
+          "id": "colophon",
+          "name_ko": "김정희의 발문",
+          "l1": "text",
+          "evidence": "김정희의 발문",
+          "db": true
+        },
+        {
+          "id": "format",
+          "name_ko": "약 70센티미터",
+          "l1": "material_format",
+          "evidence": "약 70센티미터",
+          "db": true
+        }
+      ],
+      "l1_db": {
+        "whole": true,
+        "animal_plant": true,
+        "object": true,
+        "text": true,
+        "material_format": true
+      }
+    },
+    "LIM_GANGSAN": {
+      "elements": [
+        {
+          "id": "silk_sections",
+          "name_ko": "비단 다섯 폭",
+          "l1": "material_format",
+          "evidence": "비단 다섯 폭",
+          "db": true
+        },
+        {
+          "id": "mountain_range",
+          "name_ko": "웅장한 산맥",
+          "l1": "nature",
+          "evidence": "웅장한 산맥",
+          "db": true
+        },
+        {
+          "id": "settlements",
+          "name_ko": "시장",
+          "l1": "object",
+          "evidence": "시장",
+          "db": true
+        },
+        {
+          "id": "transport",
+          "name_ko": "배와 수레",
+          "l1": "object",
+          "evidence": "배와 수레",
+          "db": true
+        },
+        {
+          "id": "texture_strokes",
+          "name_ko": "부벽준",
+          "l1": "material_format",
+          "evidence": "부벽준",
+          "db": true
+        }
+      ],
+      "l1_db": {
+        "whole": true,
+        "material_format": true,
+        "nature": true,
+        "object": true
+      }
+    },
+    "KHD_CHUSEONG": {
+      "elements": [
+        {
+          "id": "mountain_hills",
+          "name_ko": "산과 언덕",
+          "l1": "nature",
+          "evidence": "산과 언덕",
+          "db": true
+        },
+        {
+          "id": "courtyard",
+          "name_ko": "집과 마당",
+          "l1": "object",
+          "evidence": "집과 마당",
+          "db": true
+        },
+        {
+          "id": "cranes",
+          "name_ko": "학 두 마리",
+          "l1": "animal_plant",
+          "evidence": "학 두 마리",
+          "db": true
+        },
+        {
+          "id": "ode",
+          "name_ko": "추성부 전문",
+          "l1": "text",
+          "evidence": "추성부 전문",
+          "db": true
+        },
+        {
+          "id": "artwork_seal",
+          "name_ko": "타원형 백문 인장",
+          "l1": "seal",
+          "evidence": "타원형 백문 인장",
+          "db": true
+        }
+      ],
+      "l1_db": {
+        "whole": true,
+        "nature": true,
+        "object": true,
+        "animal_plant": true,
+        "text": true,
+        "seal": true
+      }
+    },
+    "SYB_BABY": {
+      "elements": [
+        {
+          "id": "woman",
+          "name_ko": "젊은 여성",
+          "l1": "figure",
+          "evidence": "젊은 여성",
+          "db": true
+        },
+        {
+          "id": "child",
+          "name_ko": "어린아이",
+          "l1": "figure",
+          "evidence": "어린아이",
+          "db": true
+        },
+        {
+          "id": "jacket",
+          "name_ko": "저고리",
+          "l1": "object",
+          "evidence": "저고리",
+          "db": true
+        },
+        {
+          "id": "skirt",
+          "name_ko": "풍성한 치마",
+          "l1": "object",
+          "evidence": "풍성한 치마",
+          "db": true
+        },
+        {
+          "id": "artwork_seal",
+          "name_ko": "와간운",
+          "l1": "seal",
+          "evidence": "와간운",
+          "db": true
+        },
+        {
+          "id": "inscription",
+          "name_ko": "부설거사가 남긴 긴 글",
+          "l1": "text",
+          "evidence": "부설거사가 남긴 긴 글",
+          "db": true
+        }
+      ],
+      "l1_db": {
+        "whole": true,
+        "figure": true,
+        "object": true,
+        "seal": true,
+        "text": true
+      }
+    },
+    "CHAEKGADO_6": {
+      "elements": [
+        {
+          "id": "shelves",
+          "name_ko": "큰 책장",
+          "l1": "object",
+          "evidence": "큰 책장",
+          "db": true
+        },
+        {
+          "id": "depth",
+          "name_ko": "사선과 명암 대비",
+          "l1": "composition",
+          "evidence": "사선과 명암 대비",
+          "db": true
+        },
+        {
+          "id": "books",
+          "name_ko": "여러 권이 쌓여",
+          "l1": "object",
+          "evidence": "여러 권이 쌓여",
+          "db": true
+        },
+        {
+          "id": "spectacles",
+          "name_ko": "둥근 안경",
+          "l1": "object",
+          "evidence": "둥근 안경",
+          "db": true
+        },
+        {
+          "id": "watermelon",
+          "name_ko": "자른 수박",
+          "l1": "animal_plant",
+          "evidence": "자른 수박",
+          "db": true
+        },
+        {
+          "id": "vessels",
+          "name_ko": "주전자와 잔",
+          "l1": "object",
+          "evidence": "주전자와 잔",
+          "db": true
+        }
+      ],
+      "l1_db": {
+        "whole": true,
+        "object": true,
+        "composition": true,
+        "animal_plant": true
+      }
+    },
+    "LA_DOGS": {
+      "elements": [
+        {
+          "id": "mother_dog",
+          "name_ko": "흑백의 어미 개",
+          "l1": "animal_plant",
+          "evidence": "흑백의 어미 개",
+          "db": true
+        },
+        {
+          "id": "puppies",
+          "name_ko": "강아지",
+          "l1": "animal_plant",
+          "evidence": "강아지",
+          "db": true
+        },
+        {
+          "id": "collar",
+          "name_ko": "붉은 목걸이",
+          "l1": "object",
+          "evidence": "붉은 목걸이",
+          "db": true
+        },
+        {
+          "id": "bell",
+          "name_ko": "금빛 방울",
+          "l1": "object",
+          "evidence": "금빛 방울",
+          "db": true
+        },
+        {
+          "id": "tree",
+          "name_ko": "나무줄기와 잎",
+          "l1": "animal_plant",
+          "evidence": "나무줄기와 잎",
+          "db": true
+        }
+      ],
+      "l1_db": {
+        "whole": true,
+        "animal_plant": true,
+        "object": true
+      }
+    },
+    "SSD_CHOCHUNG": {
+      "elements": [
+        {
+          "id": "watermelon",
+          "name_ko": "수박 덩굴",
+          "l1": "animal_plant",
+          "evidence": "수박 덩굴",
+          "db": true
+        },
+        {
+          "id": "field_mice",
+          "name_ko": "들쥐",
+          "l1": "animal_plant",
+          "evidence": "들쥐",
+          "db": true
+        },
+        {
+          "id": "butterflies",
+          "name_ko": "나비 두 마리",
+          "l1": "animal_plant",
+          "evidence": "나비 두 마리",
+          "db": true
+        },
+        {
+          "id": "pink_flower",
+          "name_ko": "패랭이",
+          "l1": "animal_plant",
+          "evidence": "패랭이",
+          "db": true
+        },
+        {
+          "id": "screen",
+          "name_ko": "여덟 폭 병풍",
+          "l1": "material_format",
+          "evidence": "여덟 폭 병풍",
+          "db": true
+        }
+      ],
+      "l1_db": {
+        "whole": true,
+        "animal_plant": true,
+        "material_format": true
+      }
+    }
+  }
+}

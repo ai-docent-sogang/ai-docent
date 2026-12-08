@@ -59,7 +59,8 @@ def visible(artworks: dict) -> dict:
 
 def rows(artworks: dict) -> list[dict]:
     """운영 화면이 쓸 목록. 켜짐·꺼짐을 함께 돌려준다."""
-    return [{"artwork_id": key, "title_en": value.get("title_en", ""), "on_view": is_on(key)}
+    return [{"artwork_id": key, "title_en": value.get("title_en", ""), "title_ko": value.get("title_ko", ""),
+             "artist": value.get("artist", ""), "on_view": is_on(key)}
             for key, value in sorted(artworks.items())]
 
 

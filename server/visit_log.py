@@ -20,6 +20,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from . import focus_catalog, unanswered_log
 from .question_labels import LABELS, OUTCOMES
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,13 +50,20 @@ UI_LANGS = ("ko", "en", "unset")
 # 연령 별칭. child·adult는 10년 구간을 정할 수 없어 unset으로 둔다.
 AGE_ALIASES = {"teen": "10-19", "senior": "60+"}
 
+COMPARE_REGIONS = ("north-america", "europe", "china", "japan", "none")
+AGE_BANDS = {"10-19": "teen", "20-29": "young_adult", "30-39": "young_adult",
+             "40-49": "middle", "50-59": "middle", "60+": "senior"}
+EVIDENCE_STATES = ("sufficient", "insufficient", "unknown")
+ANSWER_STATES = ("answered", "unanswered", "unknown")
+
 # 이벤트별 허용 필드는 설계 문서의 수집 항목과 일치시킨다.
 ALLOWED: dict[str, set[str]] = {
     "visit_start": {"start_bucket", "season_id", "gallery", "ui_lang", "mode", "model", "voice",
-                    "region", "age_group"},
+                    "region", "age_group", "compare_region", "age_band", "text_consent"},
     "artwork_identified": {"artwork_id", "via"},
     "artwork_unknown": {"via"},
-    "question": {"artwork_id", "channel", "label", "outcome", "grounded", "first_audio_ms"},
+    "question": {"artwork_id", "channel", "label", "outcome", "grounded", "first_audio_ms",
+                 "focus", "focus_level", "focus_db", "topic", "evidence", "answer", "classified", "legacy_turn"},
     "comparison": {"artwork_id", "comparison_id", "via"},
     "quality": {"issue", "kept_conversation"},
     # 작품별 사용량을 집계한다. 인사 등 작품이 정해지지 않은 턴은 작품 ID를 비운다.
@@ -81,6 +89,12 @@ def _check(kind: str, fields: dict) -> dict:
     if kind == "quality" and fields.get("issue") not in QUALITY_ISSUES:
         raise FieldNotAllowed(f"quality.issue는 {QUALITY_ISSUES} 중 하나여야 한다: {fields.get('issue')!r}")
     if kind == "visit_start":
+        for name, values in (("compare_region", COMPARE_REGIONS),
+                             ("age_band", (*AGE_BANDS.values(), "none"))):
+            if name in fields and fields[name] not in values:
+                raise FieldNotAllowed(f"Invalid {name}")
+        if "text_consent" in fields and type(fields["text_consent"]) is not bool:
+            raise FieldNotAllowed("Invalid text_consent")
         if "ui_lang" in fields and fields["ui_lang"] not in UI_LANGS:
             raise FieldNotAllowed(f"visit_start.ui_lang은 {UI_LANGS} 중 하나여야 한다")
         # 지역·연령은 profile_fields()를 거친 값만 받는다. 여기서 걸리면 부르는 쪽 버그다.
@@ -89,6 +103,19 @@ def _check(kind: str, fields: dict) -> dict:
         if "age_group" in fields and fields["age_group"] not in AGE_GROUPS:
             raise FieldNotAllowed(f"visit_start.age_group은 {AGE_GROUPS} 중 하나여야 한다")
     if kind == "question":
+        if "focus" in fields:
+            target = focus_catalog.resolve(fields.get("artwork_id"), fields["focus"])
+            if target != (fields["focus"], fields.get("focus_level"), fields.get("focus_db")):
+                raise FieldNotAllowed("Invalid question focus")
+        if "topic" in fields and (fields.get("focus") != "other" or not fields["topic"]
+                                 or fields["topic"] != focus_catalog.normalize_topic(fields["topic"])):
+            raise FieldNotAllowed("Invalid question topic")
+        for name, values in (("evidence", EVIDENCE_STATES), ("answer", ANSWER_STATES)):
+            if name in fields and fields[name] not in values:
+                raise FieldNotAllowed(f"Invalid {name}")
+        for name in ("focus_db", "classified", "legacy_turn"):
+            if name in fields and type(fields[name]) is not bool:
+                raise FieldNotAllowed(f"Invalid {name}")
         # 라벨·결과는 server/question_labels.py의 목록만 받는다. Live가 보낸 값은 그 파일의
         # normalize_label·normalize_outcome을 지나므로, 여기서 걸리면 부르는 쪽 버그다.
         if fields.get("label") not in LABELS:
@@ -223,6 +250,9 @@ class NullLog:
     def event(self, kind: str, **fields) -> None:
         pass
 
+    def unanswered(self, fields: dict, heard: str) -> None:
+        pass
+
     def end(self, reason: str = "") -> None:
         pass
 
@@ -239,6 +269,8 @@ class VisitLog:
         self._source_kind = source_kind
         self._counts: dict[str, int] = {}
         self._ended = False
+        self._text_consent = False
+        self._representatives = {}
         self.visit_id = secrets.token_hex(8)
 
     @property
@@ -249,6 +281,24 @@ class VisitLog:
         if self._ended:
             return
         self._write(kind, _check(kind, fields))
+        if kind == "visit_start":
+            self._text_consent = fields.get("text_consent", False)
+
+    def unanswered(self, fields: dict, heard: str) -> None:
+        if self._ended or not self._text_consent or not unanswered_log.enabled():
+            return
+        if fields.get("evidence") != "insufficient" and fields.get("answer") != "unanswered":
+            return
+        text = unanswered_log.clean(heard)
+        if not text:
+            return
+        key = (*[fields[k] for k in ("artwork_id", "label", "focus")], fields.get("topic", ""))
+        previous = self._representatives.get(key)
+        # Count retained words rather than masked characters. On ties keep the earliest.
+        score = sum(any(c.isalpha() for c in word) for word in text.replace("[removed]", "").split())
+        if previous is None or score > previous[0]:
+            self._representatives[key] = (score, {**{k: fields[k] for k in
+                                                       ("artwork_id", "label", "focus")}, "text": text})
 
     def end(self, reason: str = "") -> None:
         if self._ended:
@@ -260,6 +310,14 @@ class VisitLog:
             "counts": self.counts,
         }))
         self._ended = True
+        try:
+            if unanswered_log.enabled():
+                for _, row in self._representatives.values():
+                    unanswered_log.append(self._folder, row, self._clock())
+        except OSError:
+            print("[visit_log] 미답 원문 저장 실패")
+        finally:
+            self._representatives.clear()
 
     def _write(self, kind: str, fields: dict) -> None:
         self._counts[kind] = self._counts.get(kind, 0) + 1
@@ -294,9 +352,15 @@ def start(*, mode: str, model: str, voice: str, ui_lang: str = "en", profile=Non
         print(f"[visit_log] 기록 폴더를 쓰지 못했다({exc}). 기록을 끈다")
         return NullLog()
     log = VisitLog(folder, _source_kind(log_mode), clock=clock)
+    raw = profile if isinstance(profile, dict) else {}
+    legacy = profile_fields(raw)
+    age_band = AGE_BANDS.get(legacy["age_group"], "none")
+    region = legacy["region"] if legacy["region"] in COMPARE_REGIONS else "none"
     log.event("visit_start", start_bucket=start_bucket(clock()), season_id=_env("LIVE_VISIT_SEASON"),
               gallery=_env("LIVE_VISIT_GALLERY"), ui_lang=ui_lang_field(ui_lang), mode=mode, model=model, voice=voice,
-              **profile_fields(profile))
+              region=legacy["region"], compare_region=region, age_band=age_band,
+              text_consent=unanswered_log.enabled() and raw.get("text_consent") is True
+              and age_band in ("young_adult", "middle", "senior"))
     return log
 
 

@@ -334,11 +334,11 @@ with tempfile.TemporaryDirectory() as tmp:
     starts = [r for r in lines(tmp) if r["event"] == "visit_start"]
     raw = "".join(p.read_text(encoding="utf-8") for p in Path(tmp).glob("visits-*.jsonl"))
     check("허용 값은 visit_start에 그대로 남는다",
-          (starts[0]["region"], starts[0]["age_group"]) == ("japan", "60+"), str(starts[0]))
+          (starts[0]["region"], starts[0]["age_band"]) == ("japan", "senior"), str(starts[0]))
     check("목록 밖 값은 other·unset으로 남는다",
-          (starts[1]["region"], starts[1]["age_group"]) == ("other", "unset"), str(starts[1]))
+          (starts[1]["region"], starts[1]["age_band"]) == ("other", "none"), str(starts[1]))
     check("profile 없이 시작하면 unset·unset",
-          (starts[2]["region"], starts[2]["age_group"]) == ("unset", "unset"), str(starts[2]))
+          (starts[2]["region"], starts[2]["age_band"]) == ("unset", "none"), str(starts[2]))
     for text in ("Seoul", "Mapo", "Gangnam", "Hong", "name"):
         check(f"기록 파일에 {text!r}가 없다", text not in raw)
 

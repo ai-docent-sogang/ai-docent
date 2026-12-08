@@ -56,7 +56,7 @@ for (const purpose of ['facilitator', 'experience_seeker', 'professional_hobbyis
   visit.element('visit-purpose-select').value = purpose;
   await visit.element('onboarding-form').fire('submit');
   assert.deepEqual(JSON.parse(JSON.stringify(visit.openedProfile)), {
-    country: 'europe', age_group: '20-29', visit_purpose: purpose, language: 'ko',
+    country: 'europe', age_group: '20-29', visit_purpose: purpose, language: 'ko', text_consent: false,
   });
   assert.equal(visit.savedVisit.profile.visit_purpose, purpose, 'resume retains the selected purpose');
 }

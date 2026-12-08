@@ -18,7 +18,7 @@ import statistics
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import visit_log
+from . import focus_stats, visit_log
 from .question_labels import GROUPS, LABELS, OUTCOMES, group_of
 
 # 관람 하나가 자정을 넘기면 두 파일에 걸린다. 그래서 요청 기간 양쪽으로 하루씩 더 읽는다.
@@ -148,14 +148,20 @@ def profiles(visits: dict[str, list[dict]], source_kind: str = "") -> dict:
     운영 API는 인증이 없으므로 화면이 아니라 여기서 숨긴다.
     """
     out = {}
-    for field, values in (("region", visit_log.REGIONS), ("age_group", visit_log.AGE_GROUPS)):
+    age_field = ("age_band", ("teen", "young_adult", "middle", "senior", "none"))
+    use_bands = any(r.get("event") == "visit_start" and "age_band" in r
+                    for rows in visits.values() for r in rows)
+    for field, values in (("region", visit_log.REGIONS),
+                          age_field if use_bands else ("age_group", visit_log.AGE_GROUPS)):
         cells = {key: {"visits": 0, "speech_turns": 0, "questions": 0}
                  for key in (*values, "unrecorded")}
         for rows in visits.values():
             start = next(r for r in rows if r.get("event") == "visit_start")
             key = start.get(field)
+            if field == "age_band" and key is None and "age_group" in start:
+                key = visit_log.AGE_BANDS.get(start["age_group"], "none")
             key = key if key in values else "unrecorded"
-            turns = [r for r in rows if r.get("event") == "question"]
+            turns = [r for r in rows if r.get("event") == "question" and r.get("legacy_turn", True)]
             cell = cells[key]
             cell["visits"] += 1
             cell["speech_turns"] += len(turns)
@@ -225,7 +231,7 @@ def summarize(visits: dict[str, list[dict]]) -> dict:
                 slot(row.get("artwork_id") or "")["identifies"] += 1
             elif event == "artwork_unknown":
                 totals["artwork_unknown"] += 1
-            elif event == "question":
+            elif event == "question" and row.get("legacy_turn", True):
                 # 말이 있었던 모든 턴은 speech_turns, 사실을 조회한 턴만 questions다(grounded).
                 # grounded 칸이 없는 옛 기록은 질문으로 세지 않는다. 판별할 수 없기 때문이다.
                 artwork_id = row.get("artwork_id") or ""
@@ -305,6 +311,7 @@ def collect(from_day: str, to_day: str, source_kind: str, folder: Path | None = 
     visits, warnings = group_visits(rows, first, last)
     out = summarize(visits)
     out["profiles"] = profiles(visits, source_kind)
+    out["question_focus"] = focus_stats.collect(visits)
     out["range"] = {"from": from_day, "to": to_day, "files": files, "attribution": ATTRIBUTION}
     out["source_kind"] = source_kind
     out["warnings"] = warnings

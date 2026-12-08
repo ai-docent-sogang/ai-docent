@@ -145,6 +145,7 @@
 - 응답은 세션 내내 한국어입니다. 질문 언어나 `profile.language`와 상관없습니다(`server/live/live_context.py` `RESPONSE_LANGUAGE_RULE`, 12/2 결정).
 - `report_comparison(comparison_id)`는 지금 작품의 검증된 비교쌍만 받습니다. 아니면 거절하고 쓸 수 있는 ID를 돌려줍니다.
 - 질문마다 `lookup_facts(label, outcome)`로 그 작품의 사실을 받습니다(`LIVE_FACTS=per_question`, 기본). 조회한 턴이 질문으로 집계됩니다. `per_artwork`면 작품을 보고할 때 사실을 한 번에 주고 `report_question`으로 질문을 보고합니다.
+- 관람 기록을 켜면 질문 대상은 사실 조회나 질문 보고에 함께 담습니다. 답변 음성이 시작된 뒤 같은 턴에서 들어온 `report_question_evidence`로 근거와 답변 여부를 기록합니다. 근거 보고가 생략되면 해당 값은 `unknown`입니다.
 - 운영 페이지에서 끈 작품은 연결마다 목록에서 빠집니다.
 
 ### 서버 설정 (`.env`, 모두 선택)
@@ -198,8 +199,9 @@
 | --- | --- | --- |
 | `range` | 객체 | `from`·`to`·읽은 파일 목록·귀속 규칙 |
 | `visits` | 객체 | 관람 수, 종료된 수, 종료 기록 없는 수, 관람 길이 중앙값 |
-| `artworks` | 목록 | 작품별 인식 보고 수, 인식 구간, 재방문, 질문 수 `questions`(작품 사실을 조회한 턴만. 조회 없이 답한 턴은 세지 않습니다), 말한 턴 수 `speech_turns`, 원라벨 10개, 덩이 3개, 결과 4개, 비교 수, 토큰, 제목, 켜짐·꺼짐 |
+| `artworks` | 목록 | 작품별 인식 보고 수, 인식 구간, 재방문, 질문 수 `questions`(작품 사실을 조회한 턴만. 조회 없이 답한 턴은 세지 않습니다), 말한 턴 수 `speech_turns`, 원라벨 10개, 덩이 3개, 결과 4개, 비교 수, 토큰, 제목(`title_ko`·`artist`·`title_en`, 12/8 한국어 제목·작가 추가), 켜짐·꺼짐 |
 | `artworks_without_records` | 목록 | 기간 안에 기록이 없는 작품 ID. 아무도 묻지 않은 작품도 콘텐츠 공백의 신호입니다 |
+| `artwork_names` | 객체 | 12/8 추가. 전체 작품의 `{작품 ID: {title_ko, artist, title_en}}`. 관람 순서·전환·기록 없는 작품처럼 ID만 오는 곳에 화면이 이름을 붙일 때 씁니다. 값은 `data/artworks.csv` 그대로이고, 화면이 작가의 괄호(생몰년)를 떼어 "제목 · 작가"로 보입니다 |
 | `totals` | 객체 | 전체 질문 수(`questions`, 작품 사실을 조회한 턴)와 말한 턴 수(`speech_turns`), 라벨·덩이·결과 합계, 작품이 비어 있던 질문 수, 보고가 없던 질문 수, 인식 실패 수 |
 | `transitions`, `sequences` | 목록 | 작품 간 전환과 관람 순서 |
 | `first_audio_ms` | 객체 | 중앙값·p90·재지 못한 수. **관람객이 기다린 시간보다 약 1초 작습니다** |
@@ -215,7 +217,7 @@
 
 ### GET `/api/admin/artworks` — 작품 목록과 켜짐·꺼짐
 
-받는 값: `artworks`(각 항목 `artwork_id`·`title_en`·`on_view`), `off`(꺼진 작품 ID 목록), `note`.
+받는 값: `artworks`(각 항목 `artwork_id`·`title_en`·`title_ko`·`artist`·`on_view`. `title_ko`·`artist`는 12/8 추가), `off`(꺼진 작품 ID 목록), `note`. 운영 화면에서는 머리글의 톱니 단추가 여는 창에서 씁니다(12/8, 탭에서 옮김).
 
 ### POST `/api/admin/artworks/{artwork_id}/on_view` — 작품 켜고 끄기
 
