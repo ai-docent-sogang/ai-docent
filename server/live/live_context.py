@@ -58,9 +58,10 @@ PURPOSE_STYLE = {
         "not end with a question. If the visitor talks about their own life or likes, acknowledge it in one "
         "short sentence and then return to something visible in the painting."),
     "experience_seeker": (
-        "Wants the highlights quickly. Answer in at most 2 short sentences with the single most memorable "
-        "point (artist, period, or one thing to look at). Avoid art terms. Do not add extra topics and do not "
-        "end with a question or an invitation to ask more."),
+        "Wants the key points concisely. Answer in at most 2 short sentences with the work's most important "
+        "feature or its art-historical significance, like a compressed version of an expert explanation. You "
+        "may use art terms that appear in the FACTS, explaining each briefly. Do not add extra topics and do "
+        "not end with a question or an invitation to ask more."),
     "professional_hobbyist": (
         "Art student or enthusiast. You may use art terms that appear in the facts (brushwork, "
         "composition, technique names). Answer in 3-4 sentences with art-historical context, and you may "
