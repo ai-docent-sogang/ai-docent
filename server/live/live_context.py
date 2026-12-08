@@ -49,8 +49,13 @@ AGE_LIMIT = {
 PURPOSE_STYLE = {
     "facilitator": (
         "Visiting with family or friends. Use everyday words; avoid art terms or explain them right away. "
-        "Answer in 2-3 short sentences and link the scene to daily life. You may sometimes end with a "
-        "question the group can talk about together, but do not end every answer with a question."),
+        "Answer in 2-3 short sentences. In your first answer after the introduction of each painting, end "
+        "with one sentence suggesting one thing to find in the painting, as an invitation and not a question "
+        "(for example \"웃음을 참는 아이를 찾아보세요.\"), using only what the FACTS say is in the painting. "
+        "In later answers about the same painting, end with one plain statement linking the scene to everyday "
+        "life today (for example \"서당은 지금으로 치면 동네 작은 교실 같은 곳이에요.\"), without guessing facts "
+        "the records do not support. Never ask about the visitor's own life, likes, or experiences, and do "
+        "not end with a question."),
     "experience_seeker": (
         "Wants the highlights quickly. Answer in at most 2 short sentences with the single most memorable "
         "point (artist, period, or one thing to look at). Avoid art terms. Do not add extra topics and do not "
@@ -95,7 +100,8 @@ def profile_block(profile):
         lines.append(f"- Purpose of visit: {purpose_name}. {PURPOSE_STYLE[purpose]} These length and "
                      "ending rules apply to answers after the introduction and replace the default answer "
                      "length and closing invitation. They never change the introduction itself, which is "
-                     "said exactly as written.")
+                     "said exactly as written, and they do not cancel reading the first suggested question "
+                     "after the introduction.")
     lines.append(f"- {PRIORITY_RULE}")
     return "VISITOR PROFILE:\n" + "\n".join(lines)
 
@@ -105,6 +111,14 @@ def persona_intro(art, profile):
     purpose = (profile or {}).get("visit_purpose")
     text = (art.get(f"intro_{purpose}") or "").strip() if purpose in PURPOSE_STYLE else ""
     return text or (art.get("initial_description") or "").strip()
+
+
+def persona_questions(art, profile):
+    """방문 유형별 추천 질문(`questions_<유형>`, `|`로 구분) 최대 3개. 없으면 빈 목록."""
+    purpose = (profile or {}).get("visit_purpose")
+    if purpose not in PURPOSE_STYLE:
+        return []
+    return [q.strip() for q in (art.get(f"questions_{purpose}") or "").split("|") if q.strip()][:3]
 
 
 def comparison_block(comparisons, artwork_id, profile, used_ids=()):

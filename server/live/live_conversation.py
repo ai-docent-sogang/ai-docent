@@ -12,7 +12,8 @@ from .. import focus_catalog, session as sessions
 from ..content import build_artwork_context, rank_comparisons, verified_comparisons
 from . import live_config
 from .live_config import UNKNOWN
-from .live_context import (MAX_COMPARISON_OPTIONS, REGION_TAGS, comparison_block, home_of, persona_intro)
+from .live_context import (MAX_COMPARISON_OPTIONS, REGION_TAGS, comparison_block, home_of, persona_intro,
+                           persona_questions)
 from .live_transcript import comparison_in_transcript
 from ..question_labels import GROUPS, normalize_label, normalize_outcome
 
@@ -233,6 +234,11 @@ class LiveConversation:
             self.to_browser.put_nowait(("text", {
                 "type": "artwork", "artwork_id": artwork_id, "artwork_title": found["title_en"],
                 "artist": found.get("artist", ""), "source": via}))
+            questions = persona_questions(found, self.profile)
+            if questions:
+                # 방문 유형별 추천 질문을 화면 버튼으로 보낸다(BE1). 누르면 텍스트 질문으로 돌아온다.
+                self.to_browser.put_nowait(("text", {
+                    "type": "suggested_questions", "artwork_id": artwork_id, "questions": questions}))
             return {
                 "artwork_id": artwork_id,
                 "artwork": (artwork_card(found, collect_focus=self.vlog.on) if live_config.LIVE_FACTS == "per_question"
@@ -243,6 +249,7 @@ class LiveConversation:
                 # 다시 듣고 싶다고 할 때도 같은 소개를 할 수 있게 원문은 매번 넘긴다.
                 # 방문 유형별 소개 원문이 있으면 그것을 쓴다(없으면 기본 원문).
                 "initial_description": "INITIAL DESCRIPTION: " + persona_intro(found, self.profile),
+                "suggested_questions": questions,
                 "comparison_options": comparison_block(self.comparisons, artwork_id, self.profile, used),
                 # comparison_options와 같은 순서. report_comparison에 넣을 값이다.
                 "comparison_ids": ranked_comparison_ids(
