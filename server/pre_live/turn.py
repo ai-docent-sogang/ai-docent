@@ -10,6 +10,7 @@ import time
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from .. import session as sessions
+from ..content import comparison_display
 from .docent_reply import ask_docent
 
 router = APIRouter()
@@ -57,12 +58,16 @@ async def turn(
     s.record_turn(reply.transcript, reply)
 
     art = artworks.get(reply.artwork_id)
+    pair = next((item for item in comparisons
+                 if item["comparison_id"] == reply.comparison_id
+                 and item["artwork_id"] == reply.artwork_id), None)
     return {
         "transcript": reply.transcript,
         "reply": reply.reply,
         "artwork_id": reply.artwork_id,
         "artwork_title": art["title_en"] if art else "",
         "comparison_id": reply.comparison_id,
+        **comparison_display(pair),
         "profile": s.profile,
         "latency_ms": latency_ms,
     }

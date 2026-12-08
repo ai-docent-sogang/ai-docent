@@ -9,22 +9,13 @@ import time
 from types import SimpleNamespace
 
 from .. import focus_catalog, session as sessions
-from ..content import build_artwork_context, rank_comparisons, verified_comparisons
+from ..content import build_artwork_context, comparison_display, rank_comparisons, verified_comparisons
 from . import live_config
 from .live_config import UNKNOWN
 from .live_context import (MAX_COMPARISON_OPTIONS, REGION_TAGS, comparison_block, home_of, persona_intro,
                            persona_questions)
 from .live_transcript import comparison_in_transcript
 from ..question_labels import GROUPS, normalize_label, normalize_outcome
-
-
-def comparison_display(comparison_id, verified_comparisons):
-    """화면에 필요한 비교 작품 제목·작가·소장처·출처 URL을 반환한다."""
-    pair = verified_comparisons.get(comparison_id)
-    if pair is None:
-        return {}
-    return {"foreign_title": pair["foreign_title"], "foreign_artist": pair["foreign_artist"],
-            "foreign_collection": pair["foreign_collection"], "foreign_url": pair["foreign_url"]}
 
 
 def ranked_comparison_ids(artwork_id, profile, used_ids, verified_comparisons):
@@ -178,7 +169,7 @@ class LiveConversation:
                 self.state["comparison_id"] = cid
                 self.to_browser.put_nowait(("text", {
                     "type": "comparison", "comparison_id": cid, "artwork_id": self.state["artwork_id"],
-                    "source": "transcript", **comparison_display(cid, self.verified_comparisons)}))
+                    "source": "transcript", **comparison_display(self.verified_comparisons[cid])}))
                 self.vlog.event("comparison", artwork_id=self.state["artwork_id"], comparison_id=cid,
                                 via="transcript")
         self.visit.record_turn(self.state["heard"].strip(), SimpleNamespace(
@@ -276,7 +267,7 @@ class LiveConversation:
             self.to_browser.put_nowait(("text", {
                 "type": "comparison", "comparison_id": comparison_id, "artwork_id": pair["artwork_id"],
                 "source": "function",
-                **comparison_display(comparison_id, self.verified_comparisons)}))
+                **comparison_display(pair)}))
             self.vlog.event("comparison", artwork_id=pair["artwork_id"], comparison_id=comparison_id,
                             via="function")
             return {"ok": True, "comparison_id": comparison_id,

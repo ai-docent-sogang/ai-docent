@@ -438,12 +438,16 @@ check("폰에 comparison은 받은 것 하나만 보낸다",
       == [("C_KHD_BRUEGEL", ARTWORK, "function")], str(comps))
 # 화면이 작품·비교 정보를 베껴 두지 않게 서버가 보여 줄 값을 같이 보낸다(11/18).
 # 베낀 목록은 예원님이 CSV를 늘릴 때마다 어긋났다. 빠지면 요약에서 비교가 조용히 사라진다.
-pair = verified_comparisons["C_KHD_BRUEGEL"]
+english_pair = {
+    "foreign_title": "Peasant Wedding",
+    "foreign_artist": "Pieter Bruegel the Elder (about 1525/30-1569)",
+    "foreign_collection": "Kunsthistorisches Museum Vienna, Picture Gallery (GG 1027)",
+    "foreign_url": verified_comparisons["C_KHD_BRUEGEL"]["foreign_url"],
+}
 check("artwork에 작가를 같이 보낸다(화면이 작품 목록을 베끼지 않게)",
       arts[0].get("artist") == relay.artworks[ARTWORK]["artist"], str(arts[0]))
 check("comparison에 외국 작품의 제목·작가·소장처·링크를 같이 보낸다",
-      all(comps[0].get(k) == pair[k] for k in
-          ("foreign_title", "foreign_artist", "foreign_collection", "foreign_url")), str(comps[0]))
+      comps and all(comps[0].get(k) == value for k, value in english_pair.items()), str(comps))
 check("비교 설명 재료(angle·유사점·차이점)는 폰에 보내지 않는다",
       not any(k in comps[0] for k in ("angle", "similarities", "differences")), str(comps[0]))
 visit = sessions.get_session(got[0]["session_id"])
@@ -667,8 +671,10 @@ check("함수 없이 제목이 나오면 comparison(source transcript)을 보낸
       [(c["comparison_id"], c["artwork_id"], c["source"]) for c in comps]
       == [("C_KHD_BRUEGEL", ARTWORK, "transcript")], str(comps))
 check("받아쓰기로 찾은 비교에도 보여 줄 값이 들어간다(함수 경로와 같게)",
-      comps[0].get("foreign_title") == verified_comparisons["C_KHD_BRUEGEL"]["foreign_title"],
-      str(comps[0]))
+      comps and all(comps[0].get(k) == value for k, value in english_pair.items()), str(comps))
+check("한국어 제목 뒤에 조사가 붙어도 비교를 찾는다",
+      comparison_in_transcript("브뤼헐의 농부의 결혼식과 비교해 보세요.", ARTWORK, verified_comparisons)
+      == "C_KHD_BRUEGEL")
 check("record_turn에 그 비교가 누적된다", visit.used_comparison_ids == ["C_KHD_BRUEGEL"], str(visit.used_comparison_ids))
 
 got, fake = run([[
